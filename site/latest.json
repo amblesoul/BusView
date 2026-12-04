@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "0.9.3",
-  "notes": "Easier mini game; tagline fully visible; broader sheet handle; search box stays above the keyboard; stop search shows one entry per place; trip planner shows buses at your stops and suggests nearby alternatives when there is no direct bus; 'Clear' removes all routes from the map at once; cleaner action buttons.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.9.3/BusView-0.9.3.apk",
+  "versionCode": 14,
+  "versionName": "0.9.4",
+  "notes": "Mini game: three lanes of traffic that never overlap, cleaner distance/star HUD, three distinct rides. Tagline aligned under the logo, card buttons keep their margins, the sheet stays put when the keyboard opens, and lists hand over to the sheet: swipe down at the top to minimise, swipe up at the bottom to expand.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.9.4/BusView-0.9.4.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
