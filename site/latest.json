@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "0.8.0",
-  "notes": "Zoom fix: real street data at every zoom (OpenStreetMap beyond z16, dark filter in dark mode). Tap any stop for its routes, next arrivals and live buses near it. Off-route or silent buses are now shown as offline and never counted as arriving. Clear 'View on map' and 'Add to favorites' buttons. New BusView logo.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.8.0/BusView-0.8.0.apk",
+  "versionCode": 9,
+  "versionName": "0.8.1",
+  "notes": "New BusView artwork: launcher icon, in-app header mark and About logo, website logo. Bug reports from Settings ▸ Feedback now file GitHub issues automatically.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.8.1/BusView-0.8.1.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
-  "publishedAt": "2026-12-04"
+  "publishedAt": "2026-12-05"
 }
