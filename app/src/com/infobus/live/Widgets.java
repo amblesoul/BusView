@@ -146,29 +146,27 @@ public final class Widgets {
         top.addView(k.pill, plp);
         card.addView(top);
 
+        // one unambiguous row: two equal buttons spanning the card's content width
         LinearLayout actions = Ui.row(c);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         actions.setBaselineAligned(false);
         k.eye = Ui.chip(c, "View on map", R.drawable.ic_eye_off);
         k.star = Ui.chip(c, "Add to favorites", R.drawable.ic_star_off);
         for (TextView chip : new TextView[]{k.eye, k.star}) {
-            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11);
             chip.setGravity(Gravity.CENTER);
             chip.setIncludeFontPadding(false);
-            chip.setMinHeight(Ui.dp(30));
+            chip.setMinHeight(Ui.dp(36));
             chip.setMaxLines(1);
             chip.setEllipsize(TextUtils.TruncateAt.END);
         }
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, -2, 1f);
-        ap.topMargin = Ui.dp(8);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
         actions.addView(k.eye, ap);
-        LinearLayout.LayoutParams ap2 = new LinearLayout.LayoutParams(0, -2, 1f);
-        ap2.topMargin = Ui.dp(8);
-        ap2.leftMargin = Ui.dp(6);
+        LinearLayout.LayoutParams ap2 = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
+        ap2.leftMargin = Ui.dp(8);
         actions.addView(k.star, ap2);
         LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2);
-        arp.leftMargin = Ui.dp(42 + 12);
-        arp.rightMargin = Ui.dp(6);
+        arp.topMargin = Ui.dp(10);
         card.addView(actions, arp);
         return k;
     }
@@ -176,18 +174,18 @@ public final class Widgets {
     private static void styleChip(TextView chip, boolean on, boolean onCard, String[] text, int icon, int iconAlt) {
         Theme t = Theme.get();
         chip.setText(on ? text[0] : text[1]);
-        chip.setMinHeight(Ui.dp(30));
-        chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        chip.setMinHeight(Ui.dp(36));
+        chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11);
         chip.setIncludeFontPadding(false);
-        chip.setPadding(Ui.dp(8), Ui.dp(5), Ui.dp(8), Ui.dp(5));
-        chip.setCompoundDrawablePadding(Ui.dp(4));
+        chip.setPadding(Ui.dp(8), Ui.dp(6), Ui.dp(8), Ui.dp(6));
+        chip.setCompoundDrawablePadding(Ui.dp(5));
         int fg, bg, stroke = 0;
         float strokeW = 0;
         if (onCard) { bg = on ? t.onPrimary : android.graphics.Color.TRANSPARENT; fg = on ? t.primary : t.onPrimary; stroke = Ui.withAlpha(t.onPrimary, 0.45f); strokeW = on ? 0 : 1f; }
         else { bg = on ? t.primary : t.surface; fg = on ? t.onPrimary : t.onSurface; stroke = t.outline; strokeW = on ? 0 : 1f; }
         chip.setTextColor(fg);
         chip.setBackground(Ui.rippleOver(strokeW > 0 ? Ui.outlined(bg, 15, stroke, strokeW) : Ui.rounded(bg, 15), 15));
-        chip.setCompoundDrawablesRelative(Ui.scaledIcon(on ? icon : iconAlt, fg, 12), null, null, null);
+        chip.setCompoundDrawablesRelative(Ui.scaledIcon(on ? icon : iconAlt, fg, 14), null, null, null);
     }
 
     /** Crowd level emoji by fill percentage. */

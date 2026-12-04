@@ -682,7 +682,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         starBurst(v);
         if (eggTaps >= 7) {
             eggTaps = 0;
-            startActivity(new Intent(this, GameActivity.class));
+            startActivity(new Intent(this, ArcadeActivity.class));
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         }
     }

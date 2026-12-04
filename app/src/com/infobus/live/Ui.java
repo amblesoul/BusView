@@ -20,13 +20,22 @@ import android.widget.TextView;
 /** Small helpers for building the BusView UI in code (no support library needed). */
 public final class Ui {
     /** Bundled fonts: DM Serif Display (display) + Poppins (UI). Falls back to system fonts if missing. */
-    public static final Typeface SERIF = asset("fonts/DMSerifDisplay-Regular.ttf", Typeface.create("serif", Typeface.NORMAL));
-    public static final Typeface REGULAR = asset("fonts/Poppins-Regular.ttf", Typeface.create("sans-serif", Typeface.NORMAL));
-    public static final Typeface MEDIUM = asset("fonts/Poppins-Medium.ttf", Typeface.create("sans-serif-medium", Typeface.NORMAL));
-    public static final Typeface BOLD = asset("fonts/Poppins-SemiBold.ttf", Typeface.create("sans-serif", Typeface.BOLD));
+    public static final Typeface SERIF, REGULAR, MEDIUM, BOLD;
+    static {
+        // BUSVIEW_HEADLESS is set only by the shell self-test, whose runtime cannot create any Typeface
+        if (System.getenv("BUSVIEW_HEADLESS") == null) {
+            SERIF = asset("fonts/DMSerifDisplay-Regular.ttf", system("serif", Typeface.NORMAL));
+            REGULAR = asset("fonts/Poppins-Regular.ttf", system("sans-serif", Typeface.NORMAL));
+            MEDIUM = asset("fonts/Poppins-Medium.ttf", system("sans-serif-medium", Typeface.NORMAL));
+            BOLD = asset("fonts/Poppins-SemiBold.ttf", system("sans-serif", Typeface.BOLD));
+        } else { SERIF = REGULAR = MEDIUM = BOLD = null; }
+    }
 
     private static Typeface asset(String path, Typeface fallback) {
-        try { return Typeface.createFromAsset(App.ctx.getAssets(), path); } catch (Exception e) { return fallback; }
+        try { return Typeface.createFromAsset(App.ctx.getAssets(), path); } catch (Throwable e) { return fallback; }
+    }
+    private static Typeface system(String family, int style) {
+        try { return Typeface.create(family, style); } catch (Throwable e) { return null; }   // headless runtimes have no fonts
     }
 
     private Ui() {}

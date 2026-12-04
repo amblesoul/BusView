@@ -79,6 +79,9 @@ public final class RoutesScreen extends Screen {
 
     private boolean matches(Model.Route r) {
         if (query.isEmpty()) return true;
+        boolean digits = true;
+        for (int i = 0; i < query.length(); i++) if (!Character.isDigit(query.charAt(i))) { digits = false; break; }
+        if (digits) return r.number.trim().startsWith(query);   // "21" means route 21, never "…SSh#21"
         return r.number.toLowerCase(Locale.getDefault()).startsWith(query)
                 || r.name.toLowerCase(Locale.getDefault()).contains(query)
                 || r.startStation.toLowerCase(Locale.getDefault()).contains(query)
@@ -143,8 +146,7 @@ public final class RoutesScreen extends Screen {
         if (!TextUtils.isEmpty(r.startFirst)) sub.append(sub.length() > 0 ? " · " : "").append(r.hours());
         if (sub.length() == 0) sub.append(r.busesOnRoute).append(" live");
         boolean fav = App.store.isFavorite(r.id), sel = App.store.isSelected(r.id);
-        Widgets.bind(k, r, sub.toString(), sel ? "On map" : (fav ? "Favorite" : (r.busesOnRoute > 0 ? r.busesOnRoute + " live" : "No buses")),
-                sel ? t.green : (r.busesOnRoute > 0 ? t.blue : t.gray), fav, sel);
+        Widgets.bind(k, r, sub.toString(), r.busesOnRoute > 0 ? r.busesOnRoute + " live" : "No buses", r.busesOnRoute > 0 ? t.blue : t.gray, fav, sel);
     }
 
     private void showEmpty(int icon, String title, String text) {

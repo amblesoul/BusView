@@ -54,6 +54,7 @@ public class MapView extends View {
     private int paletteIdx = 0;
 
     boolean interactive = true, showStops = false, showAttribution = true;
+    String attributionText;
     int selectedStopId = -1;
     long selectedBusId = -1;
     double userLat, userLon;
@@ -576,7 +577,7 @@ public class MapView extends View {
 
         if (showAttribution && getWidth() > 0) {
             attrText.setTextSize(sp(9));
-            String a = getContext().getString(R.string.attribution);
+            String a = attributionText != null ? attributionText : getContext().getString(R.string.attribution);
             float w = attrText.measureText(a), h = sp(9) + Ui.dp(6);
             float left = Ui.dp(8), bottom = getHeight() - bottomInset - Ui.dp(6);
             tmp.set(left, bottom - h, left + w + Ui.dp(8), bottom);

@@ -85,8 +85,7 @@ public final class RecentScreen extends Screen {
             if (!r.hours().equals(" – ")) sub.append(sub.length() > 0 ? " · " : "").append(r.hours());
             boolean fav = App.store.isFavorite(id);
             boolean sel = App.store.isSelected(id);
-            Widgets.bind(k, r, sub.toString(), sel ? "On map" : (fav ? "Favorite" : (r.busesOnRoute > 0 ? r.busesOnRoute + " live" : "No buses")),
-                    sel ? t.green : (r.busesOnRoute > 0 ? t.blue : t.gray), fav, sel);
+            Widgets.bind(k, r, sub.toString(), r.busesOnRoute > 0 ? r.busesOnRoute + " live" : "No buses", r.busesOnRoute > 0 ? t.blue : t.gray, fav, sel);
         }
         if (cardMap.isEmpty()) {
             empty = Widgets.emptyState(getContext(), R.drawable.ic_clock, "No recent routes", "Routes you open will show up here.");

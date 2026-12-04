@@ -82,6 +82,10 @@ public final class Store {
     public String reportUrl() { return p.getString("reportUrl", Updates.REPORT_URL); }
     public void setReportUrl(String v) { if (v != null && !v.isEmpty()) p.edit().putString("reportUrl", v).apply(); }
 
+    /** Arcade difficulty: 0 easy, 1 medium, 2 hard. */
+    public int arcadeDifficulty() { return p.getInt("arcadeDiff", 0); }
+    public void setArcadeDifficulty(int v) { p.edit().putInt("arcadeDiff", v).apply(); }
+
     public int countryId() { return p.getInt("country", 1); }
     public void setCountryId(int id) { p.edit().putInt("country", id).apply(); }
     public int cityId() { return p.getInt("city", 13); }

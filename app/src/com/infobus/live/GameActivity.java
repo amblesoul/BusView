@@ -10,6 +10,7 @@ import android.os.VibratorManager;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.Gravity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -19,20 +20,63 @@ import java.util.Random;
  * Three lanes of traffic that never overlap (per-lane speeds, clear-lane spawning), collectible stars,
  * rocks, bikes, cars and buses; trees and bushes line the roadside; speed rises gently with distance.
  */
-public final class GameActivity extends Activity {
+public final class GameActivity extends Activity implements Live.Listener {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Theme.init(this);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Theme.get().background);
         final GameView v = new GameView(this);
-        setContentView(v);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(v, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
         v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                if (mini != null) {
+                    android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) mini.getLayoutParams();
+                    lp.topMargin = insets.getSystemWindowInsetTop() + Ui.dp(62);
+                    lp.rightMargin = Ui.dp(14);
+                    mini.setLayoutParams(lp);
+                }
                 return insets;
             }
         });
+        // small transparent live map (top-right): the routes you follow keep moving while you drive
+        mini = new MapView(this);
+        mini.interactive = false;
+        mini.showAttribution = true;
+        mini.attributionText = "© Esri · OSM";
+        mini.setBackground(Ui.rounded(Ui.withAlpha(Theme.get().surface, 0.72f), 16));
+        mini.setElevation(Ui.dp(3));
+        mini.setClipToOutline(true);
+        mini.setAlpha(0.92f);
+        root.addView(mini, new android.widget.FrameLayout.LayoutParams(Ui.dp(124), Ui.dp(124), Gravity.TOP | Gravity.END));
+        Live.addListener(this);
+        liveHandler.post(liveTick);
+    }
+
+    private MapView mini;
+    private final android.os.Handler liveHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable liveTick = new Runnable() {
+        @Override public void run() {
+            Live.refresh(false);
+            onUpdate();
+            liveHandler.postDelayed(this, 5000);
+        }
+    };
+
+    @Override protected void onDestroy() { liveHandler.removeCallbacks(liveTick); Live.removeListener(this); super.onDestroy(); }
+
+    @Override public void onUpdate() {
+        if (mini == null) return;
+        java.util.List<Model.Route> routes = Live.watchedRoutes();
+        mini.setRoutes(routes);
+        Model.Bus focus = null;
+        for (Model.Route r : routes) { java.util.List<Model.Bus> l = Live.busesFor(r.id); if (!l.isEmpty()) { focus = l.get(0); break; } }
+        if (focus == null) { android.location.Location l = Loc.last(this); if (l != null) mini.setUserLocation(l.getLatitude(), l.getLongitude()); }
+        else { mini.setCenter(focus.lat, focus.lon, 1L << 15); }
+        for (Model.Route r : routes) mini.updateRoute(r.id, Live.busesFor(r.id));
     }
 
     static void vibrate(Context c, long ms) {

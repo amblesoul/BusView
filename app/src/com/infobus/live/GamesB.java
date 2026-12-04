@@ -1,0 +1,199 @@
+package com.infobus.live;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.MotionEvent;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import static com.infobus.live.MiniGame.G.*;
+
+/** 2048, Pairs (memory) and Tic-Tac-Toe — puzzle games. */
+final class GamesB {
+
+    /** 2048: swipe to slide and merge; reach the target tile. */
+    static final class G2048 implements MiniGame {
+        int[][] b = new int[4][4];
+        int w, h, cell, gap, ox, oy, score, target, best;
+        boolean won, dead;
+        float tx, ty;
+        public String title() { return "2048"; }
+        public String hint() { return "Swipe to slide · reach the target"; }
+        public void start(int w, int h, int d) {
+            this.w = w; this.h = h; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) b[r][c] = 0;
+            score = 0; won = false; dead = false; target = d == 0 ? 256 : d == 1 ? 512 : 2048;
+            gap = dp(8); cell = (Math.min(w, h - dp(70)) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2; oy = dp(60);
+            spawn(); spawn();
+        }
+        void spawn() {
+            List<int[]> empty = new ArrayList<>();
+            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) if (b[r][c] == 0) empty.add(new int[]{r, c});
+            if (empty.isEmpty()) return;
+            int[] e = empty.get(rnd.nextInt(empty.size()));
+            b[e[0]][e[1]] = rnd.nextInt(10) < 9 ? 2 : 4;
+        }
+        int at(int i, int j, int dir) { return dir == 0 ? b[i][j] : dir == 1 ? b[i][3 - j] : dir == 2 ? b[j][i] : b[3 - j][i]; }
+        void set(int i, int j, int dir, int v) { if (dir == 0) b[i][j] = v; else if (dir == 1) b[i][3 - j] = v; else if (dir == 2) b[j][i] = v; else b[3 - j][i] = v; }
+        boolean slide(int dir) {
+            boolean moved = false;
+            for (int i = 0; i < 4; i++) {
+                int[] vals = new int[4]; int n = 0;
+                for (int j = 0; j < 4; j++) { int v = at(i, j, dir); if (v != 0) vals[n++] = v; }
+                int[] out = new int[4]; int m = 0;
+                for (int j = 0; j < n; j++) {
+                    if (j + 1 < n && vals[j] == vals[j + 1]) { out[m++] = vals[j] * 2; score += vals[j] * 2; if (vals[j] * 2 >= target) won = true; j++; }
+                    else out[m++] = vals[j];
+                }
+                for (int j = 0; j < 4; j++) { int v = j < m ? out[j] : 0; if (at(i, j, dir) != v) moved = true; set(i, j, dir, v); }
+            }
+            return moved;
+        }
+        boolean canMove() {
+            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { if (b[r][c] == 0) return true; if (c < 3 && b[r][c] == b[r][c + 1]) return true; if (r < 3 && b[r][c] == b[r + 1][c]) return true; }
+            return false;
+        }
+        public boolean touch(MotionEvent e) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) { tx = e.getX(); ty = e.getY(); }
+            if (a == MotionEvent.ACTION_UP && !over()) {
+                float dx = e.getX() - tx, dy = e.getY() - ty;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < dp(24)) return true;
+                int dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+                if (slide(dir)) { spawn(); if (!canMove()) dead = true; }
+            }
+            return true;
+        }
+        public void step(long now) {}
+        public boolean over() { return won || dead; }
+        public String result() { return (won ? "You reached " + target + "!  " : dead ? "No more moves.  " : "") + "Score " + score; }
+        int color(int v) {
+            int[] cs = {0xFFEFEADB, 0xFFE8E2C8, 0xFFD4C4A8, 0xFFB8C0CC, 0xFF9FB3C8, 0xFF778D7A, 0xFF5F7A63, 0xFF415A77, 0xFF2A3850, 0xFF1B263B, 0xFF0D1B2A, 0xFF0D1B2A};
+            int i = 0; while (v > 1 && i < cs.length - 1) { v >>= 1; i++; }
+            return cs[i];
+        }
+        public void draw(Canvas c, Theme t) {
+            box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
+            text(c, "Score " + score + "   Target " + target, w / 2f, dp(36), 14, t.onSurface, false, Paint.Align.CENTER);
+            box(c, ox - dp(8), oy - dp(8), ox + cell * 4 + gap * 3 + dp(8), oy + cell * 4 + gap * 3 + dp(8), t.dark ? 0xFF1B263B : 0xFFD9D2BC, 14);
+            for (int r = 0; r < 4; r++) for (int cc = 0; cc < 4; cc++) {
+                float l = ox + cc * (cell + gap), tp = oy + r * (cell + gap);
+                int v = b[r][cc];
+                box(c, l, tp, l + cell, tp + cell, v == 0 ? (t.dark ? 0xFF22314A : 0xFFE6DFCC) : color(v), 8);
+                if (v != 0) {
+                    int fg = v >= 32 ? 0xFFF4F1DE : 0xFF0D1B2A;
+                    p.setColor(fg); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Ui.MEDIUM);
+                    float sp = v < 100 ? 30 : v < 1000 ? 24 : 18;
+                    p.setTextSize(sp * android.content.res.Resources.getSystem().getDisplayMetrics().scaledDensity);
+                    Paint.FontMetrics fm = p.getFontMetrics();
+                    c.drawText(v + "", l + cell / 2f, tp + cell / 2f - (fm.ascent + fm.descent) / 2, p);
+                }
+            }
+            if (over()) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, won ? "You win!" : "Game over", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, "tap ↻ to play again", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+        }
+    }
+
+    /** Pairs: flip two cards, keep the matches. */
+    static final class Pairs implements MiniGame {
+        static final String[] E = {"\uD83D\uDE8C", "\uD83D\uDE95", "\uD83D\uDEB2", "\uD83D\uDEF4", "\uD83D\uDE86", "\u2708\uFE0F", "\uD83D\uDE80", "\uD83D\uDEFB", "\uD83D\uDE9C", "\uD83D\uDEF5", "\uD83D\uDE82", "\u26F4\uFE0F"};
+        int pairs, cols, rows, cell, ox, oy, w, h, first = -1, second = -1, moves, found; long flipAt; boolean won;
+        int[] deck; boolean[] matched;
+        public String title() { return "Pairs"; }
+        public String hint() { return "Flip two cards · match all pairs"; }
+        public void start(int w, int h, int d) {
+            this.w = w; this.h = h; pairs = d == 0 ? 6 : d == 1 ? 8 : 12; cols = d == 2 ? 6 : 4; rows = pairs * 2 / cols;
+            cell = Math.min((w - dp(24)) / cols, (h - dp(60)) / rows); ox = (w - cols * cell) / 2; oy = dp(40) + Math.max(0, (h - dp(40) - rows * cell) / 2);
+            List<Integer> ids = new ArrayList<>(); for (int i = 0; i < pairs; i++) { ids.add(i); ids.add(i); } Collections.shuffle(ids, rnd);
+            deck = new int[ids.size()]; for (int i = 0; i < deck.length; i++) deck[i] = ids.get(i);
+            matched = new boolean[deck.length]; first = second = -1; moves = 0; found = 0; won = false;
+        }
+        int cellAt(float x, float y) {
+            int c = (int) ((x - ox) / cell), r = (int) ((y - oy) / cell);
+            if (c < 0 || r < 0 || c >= cols || r >= rows) return -1;
+            int i = r * cols + c; return i < deck.length ? i : -1;
+        }
+        public boolean touch(MotionEvent e) {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || won || second >= 0) return true;
+            int i = cellAt(e.getX(), e.getY());
+            if (i < 0 || matched[i] || i == first) return true;
+            if (first < 0) { first = i; return true; }
+            second = i; moves++; flipAt = System.currentTimeMillis();
+            if (deck[first] == deck[second]) { matched[first] = matched[second] = true; found++; first = second = -1; if (found == pairs) won = true; }
+            return true;
+        }
+        public void step(long now) { if (second >= 0 && now - flipAt > 700) { first = second = -1; } }
+        public boolean over() { return won; }
+        public String result() { return "All pairs in " + moves + " moves"; }
+        public void draw(Canvas c, Theme t) {
+            box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
+            text(c, "Moves " + moves + "   Pairs " + found + "/" + pairs, w / 2f, dp(26), 13, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            for (int i = 0; i < deck.length; i++) {
+                int r = i / cols, cc = i % cols;
+                float l = ox + cc * cell + dp(4), tp = oy + r * cell + dp(4);
+                boolean up = matched[i] || i == first || i == second;
+                box(c, l, tp, l + cell - dp(8), tp + cell - dp(8), up ? (matched[i] ? alpha(t.primaryContainer, 0.5f) : t.primaryContainer) : (t.dark ? 0xFF2A3850 : 0xFFB8C0CC), 12);
+                if (up) {
+                    p.setTextAlign(Paint.Align.CENTER); p.setTextSize(cell * 0.45f); c.drawText(E[deck[i]], l + (cell - dp(8)) / 2f, tp + (cell - dp(8)) * 0.68f, p);
+                } else {
+                    p.setColor(t.dark ? 0xFF415A77 : 0xFF778D7A); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Ui.SERIF); p.setTextSize(cell * 0.4f);
+                    c.drawText("?", l + (cell - dp(8)) / 2f, tp + (cell - dp(8)) * 0.66f, p);
+                }
+            }
+            if (won) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, "Matched!", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, result() + " · tap ↻ to retry", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+        }
+    }
+
+    /** Tic-tac-toe against the phone: random / block-then-random / unbeatable. */
+    static final class TicTacToe implements MiniGame {
+        char[] b = new char[9]; int w, h, cell, ox, oy, diff, ai; int result;   // 0 playing, 1 X wins, 2 O wins, 3 draw
+        public String title() { return "Tic-Tac-Toe"; }
+        public String hint() { return "You are X · tap a square"; }
+        public void start(int w, int h, int d) { this.w = w; this.h = h; diff = d; for (int i = 0; i < 9; i++) b[i] = ' '; result = 0; cell = Math.min(w, h) / 4; ox = (w - cell * 3) / 2; oy = dp(50) + Math.max(0, (h - dp(50) - cell * 3) / 2); }
+        int winner() {
+            int[][] L = {{0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}};
+            for (int[] l : L) if (b[l[0]] != ' ' && b[l[0]] == b[l[1]] && b[l[1]] == b[l[2]]) return b[l[0]] == 'X' ? 1 : 2;
+            boolean full = true; for (char c : b) if (c == ' ') full = false;
+            return full ? 3 : 0;
+        }
+        List<Integer> empties() { List<Integer> l = new ArrayList<>(); for (int i = 0; i < 9; i++) if (b[i] == ' ') l.add(i); return l; }
+        int findWinning(char who) { for (int i : empties()) { b[i] = who; int r = winner(); b[i] = ' '; if (r != 0) return i; } return -1; }
+        int minimax(char turn, int depth) {
+            int r = winner(); if (r == 1) return 10 - depth; if (r == 2) return depth - 10; if (r == 3) return 0;
+            int best = turn == 'X' ? -100 : 100;
+            for (int i : empties()) { b[i] = turn; int v = minimax(turn == 'X' ? 'O' : 'X', depth + 1); b[i] = ' '; best = turn == 'X' ? Math.max(best, v) : Math.min(best, v); }
+            return best;
+        }
+        void aiMove() {
+            List<Integer> e = empties(); if (e.isEmpty()) return;
+            int mv;
+            if (diff == 0) mv = e.get(rnd.nextInt(e.size()));
+            else if (diff == 1) { mv = findWinning('O'); if (mv < 0) mv = findWinning('X'); if (mv < 0) mv = e.get(rnd.nextInt(e.size())); }
+            else { mv = -1; int best = 100; for (int i : e) { b[i] = 'O'; int v = minimax('X', 1); b[i] = ' '; if (v < best) { best = v; mv = i; } } }
+            b[mv] = 'O'; result = winner();
+        }
+        public boolean touch(MotionEvent e) {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
+            if (result != 0) { start(w, h, diff); return true; }
+            int c = (int) ((e.getX() - ox) / cell), r = (int) ((e.getY() - oy) / cell);
+            if (c < 0 || r < 0 || c > 2 || r > 2) return true;
+            int i = r * 3 + c; if (b[i] != ' ') return true;
+            b[i] = 'X'; result = winner(); if (result == 0) aiMove();
+            return true;
+        }
+        public void step(long now) {}
+        public boolean over() { return result != 0; }
+        public String result() { return result == 1 ? "You win!" : result == 2 ? "Phone wins" : "Draw"; }
+        public void draw(Canvas c, Theme t) {
+            box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
+            p.setColor(t.onSurfaceVariant); p.setStrokeWidth(dp(3)); p.setStrokeCap(Paint.Cap.ROUND);
+            for (int i = 1; i < 3; i++) { c.drawLine(ox + i * cell, oy + dp(6), ox + i * cell, oy + cell * 3 - dp(6), p); c.drawLine(ox + dp(6), oy + i * cell, ox + cell * 3 - dp(6), oy + i * cell, p); }
+            for (int i = 0; i < 9; i++) {
+                float cx = ox + (i % 3) * cell + cell / 2f, cy = oy + (i / 3) * cell + cell / 2f, r = cell * 0.28f;
+                if (b[i] == 'X') { p.setColor(0xFFB07D4B); c.drawLine(cx - r, cy - r, cx + r, cy + r, p); c.drawLine(cx + r, cy - r, cx - r, cy + r, p); }
+                if (b[i] == 'O') { p.setColor(0xFF415A77); p.setStyle(Paint.Style.STROKE); c.drawCircle(cx, cy, r, p); p.setStyle(Paint.Style.FILL); }
+            }
+            text(c, over() ? result() + " · tap to play again" : (diff == 0 ? "Easy" : diff == 1 ? "Medium" : "Unbeatable") + " · your move", w / 2f, dp(28), 14, t.onSurfaceVariant, false, Paint.Align.CENTER);
+        }
+    }
+
+    private GamesB() {}
+}
