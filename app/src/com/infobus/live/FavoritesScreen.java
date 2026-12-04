@@ -18,14 +18,30 @@ public final class FavoritesScreen extends Screen {
     private final Map<Integer, List<Model.Bus>> lastBuses = new HashMap<>();
     private final Map<Integer, Integer> fails = new HashMap<>();
     private View empty;
+    private TextView clearAll;
 
     public FavoritesScreen(Context c) {
         super(c);
         content.setPadding(dp(12), dp(2), dp(12), dp(12));
         TextView[] t = new TextView[1];
-        content.addView(Widgets.sectionHeader(c, t, "Favorites", "All buses", new View.OnClickListener() {
+        LinearLayout head = Widgets.sectionHeader(c, t, "Favorites", "All buses", new View.OnClickListener() {
             @Override public void onClick(View v) { if (host != null) host.showPage(2); }
-        }));
+        });
+        clearAll = Ui.chip(c, "Clear", R.drawable.ic_close);
+        clearAll.setTextColor(Theme.get().orange);
+        clearAll.setBackground(Ui.rippleOver(Ui.outlined(Theme.get().surface, 15, Theme.get().orange, 1f), 15));
+        clearAll.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                for (Integer id : App.store.selected()) App.store.setSelected(id, false);
+                refresh();
+                if (host != null) host.selectionChanged();
+                if (host != null) host.toast("Map cleared — tap routes to show them again");
+            }
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+        clp.rightMargin = dp(6);
+        head.addView(clearAll, head.getChildCount() - 1, clp);
+        content.addView(head);
         title = t[0];
         cards = Ui.col(c);
         content.addView(cards);
@@ -36,6 +52,9 @@ public final class FavoritesScreen extends Screen {
     @Override public void refresh() {
         List<Integer> favs = App.store.favorites();
         title.setText(favs.isEmpty() ? "Favorites" : "Favorites · " + favs.size());
+        int sel = App.store.selected().size();
+        clearAll.setVisibility(sel >= 2 ? View.VISIBLE : View.GONE);
+        clearAll.setText("Clear (" + sel + ")");
         if (App.state.city == null) {
             showEmpty(R.drawable.ic_pin, "Choose a city", "Tap the city name at the top to start tracking buses.");
             return;

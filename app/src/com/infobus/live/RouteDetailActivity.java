@@ -219,7 +219,7 @@ public final class RouteDetailActivity extends Activity {
         setContentView(root);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                root.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                root.setPadding(0, insets.getSystemWindowInsetTop(), 0, MainActivity.bottomInset(insets));
                 return insets;
             }
         });

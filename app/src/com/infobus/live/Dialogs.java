@@ -99,21 +99,36 @@ public final class Dialogs {
     public static void pickStop(Activity a, final StopCb cb) {
         final List<Model.Station> all = App.state.allStations;
         if (all == null) return;
-        List<Model.Station> sorted = new ArrayList<>(all);
+        // the source has one station id per route/direction: show one entry per distinct name, the one nearest to you
+        java.util.LinkedHashMap<String, Model.Station> byName = new java.util.LinkedHashMap<>();
+        android.location.Location loc = Loc.last(a);
+        for (Model.Station st : all) {
+            String key = st.name.trim().toLowerCase(Locale.getDefault()).replaceAll("[\\s.,;:!?_()«»-]+", " ");
+            Model.Station cur = byName.get(key);
+            if (cur == null) { byName.put(key, st); continue; }
+            if ((cur.lat == 0 && cur.lon == 0) && (st.lat != 0 || st.lon != 0)) { byName.put(key, st); continue; }
+            if (loc != null && Model.dist(st.lat, st.lon, loc.getLatitude(), loc.getLongitude()) < Model.dist(cur.lat, cur.lon, loc.getLatitude(), loc.getLongitude())) byName.put(key, st);
+        }
+        List<Model.Station> sorted = new ArrayList<>(byName.values());
         Collections.sort(sorted, new Comparator<Model.Station>() {
-            @Override public int compare(Model.Station x, Model.Station y) { return x.name.compareToIgnoreCase(y.name); }
+            @Override public int compare(Model.Station x, Model.Station y) { return x.displayName().compareToIgnoreCase(y.displayName()); }
         });
         final List<Model.Station> shown = new ArrayList<>(sorted);
         final List<String> names = new ArrayList<>();
         for (int i = 0; i < sorted.size(); i++) names.add(sorted.get(i).displayName());
 
         LinearLayout col = Ui.col(a);
-        col.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), 0);
+        col.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), 0);
         final EditText search = new EditText(a);
         search.setHint("Search stop");
         search.setSingleLine(true);
-        search.setTextSize(15);
-        col.addView(search, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(44)));
+        search.setTextSize(14);
+        search.setTextColor(Theme.get().onSurface);
+        search.setHintTextColor(Theme.get().onSurfaceVariant);
+        search.setTypeface(Ui.REGULAR);
+        search.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+        search.setBackground(Ui.rounded(Theme.get().surfaceVariant, 12));
+        col.addView(search, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2));
         final ListView list = new ListView(a);
         final ArrayAdapter<String> adapter = new ArrayAdapter<String>(a, android.R.layout.simple_list_item_1, names) {
             @Override public View getView(int position, View convert, ViewGroup parent) {
@@ -125,7 +140,8 @@ public final class Dialogs {
             }
         };
         list.setAdapter(adapter);
-        col.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(340)));
+        col.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        col.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(420)));
 
         final AlertDialog d = new AlertDialog.Builder(a)
                 .setTitle("Choose a stop")
@@ -154,6 +170,7 @@ public final class Dialogs {
         });
         d.show();
         style(d);
+        if (d.getWindow() != null) d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         search.requestFocus();
         InputMethodManager imm = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(search, InputMethodManager.SHOW_IMPLICIT);

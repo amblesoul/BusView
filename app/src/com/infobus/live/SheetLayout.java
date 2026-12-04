@@ -22,7 +22,7 @@ public final class SheetLayout extends FrameLayout {
 
     private View background, pinned, sheet, handle;
     private FrameLayout overlay;
-    private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(34);
+    private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(44);
     private final int gap = Ui.dp(8);   // floating card: gap to the screen edges like the top card
     private boolean candidate, dragging;
     private float downY;
@@ -110,7 +110,7 @@ public final class SheetLayout extends FrameLayout {
         pinned.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         minTop = pinned.getMeasuredHeight() + Ui.dp(6);
         peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(120), innerH * 30 / 100));
-        miniTop = Math.max(peekTop, innerH - Ui.dp(22) - gap);
+        miniTop = Math.max(peekTop, innerH - Ui.dp(32) - gap);
         if (sheetTop == 0) sheetTop = peekTop;
         sheetTop = Math.max(minTop, Math.min(miniTop, sheetTop));
         sheet.measure(MeasureSpec.makeMeasureSpec(w - 2 * gap, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH - sheetTop - gap, MeasureSpec.EXACTLY));
@@ -182,10 +182,11 @@ public final class SheetLayout extends FrameLayout {
     public static LinearLayout handleZone(Context c) {
         LinearLayout zone = Ui.col(c);
         zone.setGravity(Gravity.CENTER);
-        zone.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(20)));
+        zone.setPadding(0, Ui.dp(8), 0, Ui.dp(4));
+        zone.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(28)));
         View bar = new View(c);
-        bar.setBackground(Ui.rounded(Ui.withAlpha(Theme.get().onSurfaceVariant, 0.4f), 2));
-        zone.addView(bar, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(3)));
+        bar.setBackground(Ui.rounded(Ui.withAlpha(Theme.get().onSurfaceVariant, 0.65f), 3));
+        zone.addView(bar, new LinearLayout.LayoutParams(Ui.dp(72), Ui.dp(5)));
         return zone;
     }
 }

@@ -125,7 +125,7 @@ public final class GameActivity extends Activity {
         }
 
         private void resetRun() {
-            obs.clear(); sparks.clear(); dist = 0; stars = 0; speed = 5f; crashed = false;
+            obs.clear(); sparks.clear(); dist = 0; stars = 0; speed = 3.6f; crashed = false;
             carX = targetX = getWidth() / 2f;
             lastSpawn = lastStar = lastTree = 0;
         }
@@ -151,7 +151,7 @@ public final class GameActivity extends Activity {
 
         private float carY() { return getHeight() - padBottom - Ui.dp(130); }
 
-        private float playerSpeed() { return Math.min(15f, 5f + car.boost + dist / 150f * 0.9f); }
+        private float playerSpeed() { return Math.min(11f, 3.6f + car.boost + dist / 260f * 0.6f); }
 
         private void step() {
             ticks++;
@@ -176,7 +176,7 @@ public final class GameActivity extends Activity {
                 }
                 if (o.kind >= TREE) continue;   // roadside scenery never collides
                 // collision: axis-aligned boxes with a little forgiveness
-                float cw = Ui.dp(car.width) * 0.42f, ch = Ui.dp(car.length) * 0.44f;
+                float cw = Ui.dp(car.width) * 0.36f, ch = Ui.dp(car.length) * 0.40f;
                 if (Math.abs(o.x - carX) < cw + o.w / 2 && Math.abs(o.y - carY()) < ch + o.h / 2) {
                     crashed = true; crashAt = now; vibrate(getContext(), 380);
                     for (int k = 0; k < 18; k++) sparks.add(new Spark(o.x, o.y, (rnd.nextFloat() - 0.5f) * 14, (rnd.nextFloat() - 0.5f) * 14, 22));
@@ -184,22 +184,22 @@ public final class GameActivity extends Activity {
                 }
             }
             // spawn traffic / rocks / stars / scenery
-            if (now - lastSpawn > Math.max(240, 820 - speed * 45)) {
+            if (now - lastSpawn > Math.max(420, 1000 - speed * 40)) {
                 lastSpawn = now;
                 Ob o = new Ob();
                 int k = rnd.nextInt(10);
-                o.kind = k < 3 ? ROCK : k < 5 ? BIKE : k < 8 ? CAR_OB : BUS;
+                o.kind = k < 2 ? ROCK : k < 4 ? BIKE : k < 8 ? CAR_OB : BUS;
                 switch (o.kind) {
                     case ROCK: o.w = Ui.dp(30); o.h = o.w; o.speed = 0; break;
-                    case BIKE: o.w = Ui.dp(12); o.h = Ui.dp(26); o.speed = speed * (0.35f + rnd.nextFloat() * 0.2f); break;
-                    case CAR_OB: Car c = CARS[rnd.nextInt(CARS.length)]; o.variant = rnd.nextInt(CARS.length); o.w = Ui.dp(c.width); o.h = Ui.dp(c.length); o.speed = speed * (0.55f + rnd.nextFloat() * 0.3f); break;
-                    default: o.w = Ui.dp(34); o.h = Ui.dp(78); o.speed = speed * (0.5f + rnd.nextFloat() * 0.2f);
+                    case BIKE: o.w = Ui.dp(12); o.h = Ui.dp(26); o.speed = speed * (0.5f + rnd.nextFloat() * 0.15f); break;
+                    case CAR_OB: Car c = CARS[rnd.nextInt(CARS.length)]; o.variant = rnd.nextInt(CARS.length); o.w = Ui.dp(c.width); o.h = Ui.dp(c.length); o.speed = speed * (0.68f + rnd.nextFloat() * 0.22f); break;
+                    default: o.w = Ui.dp(34); o.h = Ui.dp(78); o.speed = speed * (0.62f + rnd.nextFloat() * 0.18f);
                 }
                 o.x = roadCenter + (rnd.nextFloat() - 0.5f) * (roadW - o.w - Ui.dp(20));
                 o.y = -o.h * 2;
                 obs.add(o);
             }
-            if (now - lastStar > 1700) {
+            if (now - lastStar > 1500) {
                 lastStar = now;
                 Ob s = new Ob(); s.kind = STAR; s.w = s.h = Ui.dp(24); s.x = roadCenter + (rnd.nextFloat() - 0.5f) * (roadW - Ui.dp(60)); s.y = -40;
                 obs.add(s);

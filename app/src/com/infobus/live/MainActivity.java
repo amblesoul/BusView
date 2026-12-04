@@ -103,6 +103,13 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         super.onDestroy();
     }
 
+    /** Keyboard-aware bottom inset: on Android 15 edge-to-edge the legacy inset excludes the IME. */
+    static int bottomInset(WindowInsets insets) {
+        int bottom = insets.getSystemWindowInsetBottom();
+        if (Build.VERSION.SDK_INT >= 30) bottom = Math.max(bottom, insets.getInsets(android.view.WindowInsets.Type.ime()).bottom);
+        return bottom;
+    }
+
     private void setupWindow() {
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
@@ -146,13 +153,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         });
         LinearLayout brand = Ui.col(this);
         brand.addView(Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
-        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 9.5f, Ui.REGULAR, t.onSurfaceVariant);
-        tagline.setSingleLine(true);
-        tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tgp = new LinearLayout.LayoutParams(-2, -2);
-        tgp.topMargin = Ui.dp(1);
-        brand.addView(tagline, tgp);
-        titleRow.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));   // takes the remaining width; tagline ellipsizes
+        titleRow.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));
 
         cityLabel = Ui.text(this, "", 11, Ui.MEDIUM, t.onSurfaceVariant);
         cityLabel.setSingleLine(true);
@@ -178,6 +179,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         });
         titleRow.addView(info, new LinearLayout.LayoutParams(Ui.dp(34), Ui.dp(32)));
         bar.addView(titleRow);
+        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 10, Ui.REGULAR, t.onSurfaceVariant);
+        tagline.setSingleLine(true);
+        tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tagline.setPadding(Ui.dp(50), Ui.dp(0), Ui.dp(14), Ui.dp(2));
+        bar.addView(tagline, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout chipsRow = Ui.row(this);
         chipsRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -269,7 +275,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         setContentView(root);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                root.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                root.setPadding(0, insets.getSystemWindowInsetTop(), 0, bottomInset(insets));
                 return insets;
             }
         });

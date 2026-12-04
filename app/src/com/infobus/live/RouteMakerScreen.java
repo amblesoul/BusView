@@ -8,6 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /** Route Maker tab: pick two stops and get the buses that connect them. */
@@ -15,6 +17,7 @@ public final class RouteMakerScreen extends Screen {
     private final TextView fromBtn, toBtn, resultTitle;
     private final LinearLayout results;
     private final TextView findBtn;
+    private TextView fromRoutes, toRoutes;
     private final ProgressBar progress;
     private Model.Station from, to;
     private boolean stationsLoading;
@@ -35,6 +38,10 @@ public final class RouteMakerScreen extends Screen {
             @Override public void onClick(View v) { pick(true); }
         });
         card.addView(fromBtn);
+        fromRoutes = Ui.text(c, "", 11.5f, Ui.REGULAR, th.onSurfaceVariant);
+        LinearLayout.LayoutParams frp = new LinearLayout.LayoutParams(-2, -2);
+        frp.leftMargin = dp(10); frp.topMargin = dp(2);
+        card.addView(fromRoutes, frp);
         View divider = new View(c);
         divider.setBackgroundColor(th.outlineVariant);
         LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1);
@@ -46,6 +53,10 @@ public final class RouteMakerScreen extends Screen {
             @Override public void onClick(View v) { pick(false); }
         });
         card.addView(toBtn);
+        toRoutes = Ui.text(c, "", 11.5f, Ui.REGULAR, th.onSurfaceVariant);
+        LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-2, -2);
+        trp.leftMargin = dp(10); trp.topMargin = dp(2);
+        card.addView(toRoutes, trp);
         content.addView(card);
 
         LinearLayout actions = Ui.row(c);
@@ -149,6 +160,24 @@ public final class RouteMakerScreen extends Screen {
         fromBtn.setTextColor(from == null ? t.onSurfaceVariant : t.onSurface);
         toBtn.setText(to == null ? "Choose a stop" : to.displayName());
         toBtn.setTextColor(to == null ? t.onSurfaceVariant : t.onSurface);
+        loadRoutesAt(from, fromRoutes, from == null ? "" : "Buses here: …");
+        loadRoutesAt(to, toRoutes, to == null ? "" : "Buses here: …");
+    }
+
+    private int fromToken, toToken;
+
+    private void loadRoutesAt(final Model.Station st, final TextView label, String placeholder) {
+        if (st == null) { label.setText(""); return; }
+        label.setText(placeholder);
+        final int token = st == from ? ++fromToken : ++toToken;
+        StopInfo.load(getContext(), st, new StopInfo.Cb() {
+            @Override public void done(List<Model.Route> routes, List<Model.Pred> preds) {
+                if (st == from ? token != fromToken : token != toToken) return;
+                StringBuilder sb = new StringBuilder();
+                for (Model.Route r : routes) { if (sb.length() > 0) sb.append(" · "); sb.append(r.number); }
+                label.setText(routes.isEmpty() ? "No buses listed at this stop" : "Buses here: " + sb);
+            }
+        });
     }
 
     private void find() {
@@ -163,9 +192,98 @@ public final class RouteMakerScreen extends Screen {
                 progress.setVisibility(View.GONE);
                 findBtn.setAlpha(1f);
                 if (err != null || res == null) { if (host != null) host.toast("Couldn't plan the trip: " + err); return; }
-                render(Model.paths(res));
+                List<List<Model.Leg>> options = Model.paths(res);
+                if (options.isEmpty()) findAlternatives(); else render(options);
             }
         });
+    }
+
+    /** No direct bus: try the stops around both ends (≤ 800 m, 2 each) and show the best nearby options. */
+    private void findAlternatives() {
+        final List<Model.Station> sources = nearby(from), targets = nearby(to);
+        if (sources.isEmpty() && targets.isEmpty()) { render(new ArrayList<List<Model.Leg>>()); return; }
+        if (sources.isEmpty()) sources.add(from); else sources.add(0, from);
+        if (targets.isEmpty()) targets.add(to); else targets.add(0, to);
+        if (sources.size() > 3) sources.subList(3, sources.size()).clear();
+        if (targets.size() > 3) targets.subList(3, targets.size()).clear();
+        final int cid = App.state.city.id;
+        final List<Object[]> found = new ArrayList<>();
+        final int[] pending = {sources.size() * targets.size()};
+        resultTitle.setVisibility(View.VISIBLE);
+        resultTitle.setText("No direct bus — checking nearby stops…");
+        for (final Model.Station s : sources) for (final Model.Station t : targets) {
+            if (s.lat == t.lat && s.lon == t.lon) { if (--pending[0] == 0) renderAlternatives(found); continue; }
+            Api.paths(cid, s.lat, s.lon, t.lat, t.lon, new Api.Cb() {
+                @Override public void done(Object res, Exception err) {
+                    List<List<Model.Leg>> options = res == null ? new ArrayList<List<Model.Leg>>() : Model.paths(res);
+                    if (!options.isEmpty()) found.add(new Object[]{s, t, options});
+                    if (--pending[0] == 0) renderAlternatives(found);
+                }
+            });
+        }
+    }
+
+    private List<Model.Station> nearby(Model.Station ref) {
+        List<Model.Station> out = new ArrayList<>();
+        if (ref == null || App.state.allStations == null) return out;
+        android.location.Location l = Loc.last(getContext());
+        List<Model.Station> cands = new ArrayList<>();
+        for (Model.Station st : App.state.allStations) {
+            if (st == ref || (st.lat == 0 && st.lon == 0)) continue;
+            if (st.name.trim().equalsIgnoreCase(ref.name.trim())) continue;
+            double d = Model.dist(ref.lat, ref.lon, st.lat, st.lon);
+            if (d < 800) { cands.add(st); st.seq = (int) d; }
+        }
+        Collections.sort(cands, new Comparator<Model.Station>() {
+            @Override public int compare(Model.Station a, Model.Station b) { return a.seq - b.seq; }
+        });
+        // keep distinct names only
+        java.util.HashSet<String> names = new java.util.HashSet<>();
+        for (Model.Station st : cands) { if (names.add(st.name.trim().toLowerCase())) out.add(st); if (out.size() == 2) break; }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void renderAlternatives(List<Object[]> found) {
+        if (found.isEmpty()) { render(new ArrayList<List<Model.Leg>>()); return; }
+        resultTitle.setText("Nearby options · " + found.size() + " — tap to open the route");
+        results.removeAllViews();
+        Theme t = Theme.get();
+        for (Object[] f : found) {
+            Model.Station s = (Model.Station) f[0], to2 = (Model.Station) f[1];
+            List<Model.Leg> legs = ((List<List<Model.Leg>>) f[2]).get(0);
+            LinearLayout card = Ui.col(getContext());
+            card.setPadding(dp(12), dp(10), dp(12), dp(10));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            cp.topMargin = dp(6);
+            Ui.card(card, t.surface, 16, 1);
+            TextView via = Ui.text(getContext(), "from " + s.displayName() + " → to " + to2.displayName(), 11, Ui.MEDIUM, t.onSurfaceVariant);
+            card.addView(via);
+            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2); vp.bottomMargin = dp(4);
+            for (int j = 0; j < legs.size(); j++) {
+                final Model.Leg leg = legs.get(j);
+                if (leg.routeId == 0) continue;
+                LinearLayout row = Ui.row(getContext());
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                TextView badge = Ui.text(getContext(), leg.routeNumber, 13, Ui.MEDIUM, t.onPrimary);
+                badge.setGravity(Gravity.CENTER);
+                badge.setBackground(Ui.rounded(t.primary, 10));
+                row.addView(badge, new LinearLayout.LayoutParams(dp(36), dp(36)));
+                LinearLayout col = Ui.col(getContext());
+                col.addView(Ui.text(getContext(), "Bus " + leg.routeNumber + " · " + Translit.t(leg.routeName), 14, Ui.MEDIUM, t.onSurface));
+                col.addView(Ui.text(getContext(), Translit.t(leg.depName) + " → " + Translit.t(leg.arrName) + " · " + leg.numStops + " stops", 12, Ui.REGULAR, t.onSurfaceVariant));
+                LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                colp.leftMargin = dp(12);
+                row.addView(col, colp);
+                row.setBackground(Ui.ripple(t.surface, 14));
+                row.setClickable(true);
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { if (host != null) host.openRoute(leg.routeId, -1); }
+                });
+                card.addView(row);
+            }
+            results.addView(card, cp);
+        }
     }
 
     private void render(List<List<Model.Leg>> options) {
