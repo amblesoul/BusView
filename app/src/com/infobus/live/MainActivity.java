@@ -182,7 +182,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 10, Ui.REGULAR, t.onSurfaceVariant);
         tagline.setSingleLine(true);
         tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        tagline.setPadding(Ui.dp(50), Ui.dp(0), Ui.dp(14), Ui.dp(2));
+        tagline.setPadding(Ui.dp(10), Ui.dp(0), Ui.dp(14), Ui.dp(2));   // aligned with the logo, not the title
         bar.addView(tagline, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout chipsRow = Ui.row(this);

@@ -103,7 +103,7 @@ public final class Widgets {
         Theme t = Theme.get();
         Card k = new Card();
         LinearLayout card = Ui.col(c);
-        int p = Ui.dp(10);
+        int p = Ui.dp(12);
         card.setPadding(p, p, p, p);
         card.setBackground(Ui.ripple(t.surface, 16, t.outline, 1f));
         card.setClipToOutline(true);
@@ -141,7 +141,9 @@ public final class Widgets {
         k.pill = Ui.pill(c, "", t.blue);
         top.addView(badge);
         top.addView(col, cp);
-        top.addView(k.pill);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
+        plp.rightMargin = Ui.dp(2);
+        top.addView(k.pill, plp);
         card.addView(top);
 
         LinearLayout actions = Ui.row(c);
@@ -166,7 +168,7 @@ public final class Widgets {
         actions.addView(k.star, ap2);
         LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2);
         arp.leftMargin = Ui.dp(42 + 12);
-        arp.rightMargin = Ui.dp(2);
+        arp.rightMargin = Ui.dp(6);
         card.addView(actions, arp);
         return k;
     }

@@ -9,7 +9,6 @@ import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.Window;
 import android.view.WindowInsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +16,8 @@ import java.util.Random;
 
 /**
  * Easter-egg mini game (7 quick taps on the logo): endless top-down driving in the BusView palette.
- * Pick a ride, drag a finger to steer, collect stars, overtake bikes, cars and buses, avoid rocks.
- * Trees and bushes line the roadside; speed rises with distance; hitting anything ends the run.
+ * Three lanes of traffic that never overlap (per-lane speeds, clear-lane spawning), collectible stars,
+ * rocks, bikes, cars and buses; trees and bushes line the roadside; speed rises gently with distance.
  */
 public final class GameActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
@@ -43,27 +42,29 @@ public final class GameActivity extends Activity {
         } catch (Exception ignore) {}
     }
 
-    /** Playable rides. */
+    /** The three rides: bus (long, steady), coupe (short, nimble), hatch (balanced). */
     static final class Car {
         final String name;
         final int body, roof, accent;
         final float grip, width, length, boost;
-        Car(String n, int body, int roof, int accent, float grip, float width, float length, float boost) {
-            this.name = n; this.body = body; this.roof = roof; this.accent = accent; this.grip = grip; this.width = width; this.length = length; this.boost = boost;
+        final int shape;   // 0 bus, 1 coupe, 2 hatch
+        Car(String n, int body, int roof, int accent, float grip, float width, float length, float boost, int shape) {
+            this.name = n; this.body = body; this.roof = roof; this.accent = accent; this.grip = grip; this.width = width; this.length = length; this.boost = boost; this.shape = shape;
         }
     }
     static final Car[] CARS = {
-            new Car("BusView Bus", 0xFFF4F1DE, 0xFF0D1B2A, 0xFFD4C4A8, 0.12f, 30, 58, -0.4f),
-            new Car("Cream Coupe", 0xFFF4F1DE, 0xFFD4C4A8, 0xFF0D1B2A, 0.20f, 26, 48, 0.6f),
-            new Car("Slate Hatch", 0xFF415A77, 0xFFB8C0CC, 0xFFF4F1DE, 0.16f, 27, 50, 0.1f),
-            new Car("Sand Van", 0xFFD4C4A8, 0xFF0D1B2A, 0xFFF4F1DE, 0.13f, 30, 56, -0.2f),
+            new Car("BusView Bus", 0xFFF4F1DE, 0xFF0D1B2A, 0xFFD4C4A8, 0.11f, 32, 62, -0.3f, 0),
+            new Car("Cream Coupe", 0xFFD4C4A8, 0xFF0D1B2A, 0xFFF4F1DE, 0.22f, 26, 46, 0.5f, 1),
+            new Car("Slate Hatch", 0xFF415A77, 0xFFB8C0CC, 0xFFF4F1DE, 0.16f, 28, 52, 0.1f, 2),
     };
 
     static final int ROCK = 0, BIKE = 1, CAR_OB = 2, BUS = 3, TREE = 4, BUSH = 5, STAR = 6;
+    /** Relative speed of traffic per lane (fraction of the player's speed) — same within a lane, so vehicles never collide. */
+    static final float[] LANE_SPEED = {0.74f, 0.68f, 0.82f};
 
     static final class Ob {
-        float x, y, w, h, speed;   // speed: own forward speed (0 for static)
-        int kind, variant;
+        float x, y, w, h, speed;
+        int kind, variant, lane = -1;
     }
 
     static final class Spark { float x, y, vx, vy; int life; Spark(float x, float y, float vx, float vy, int life) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.life = life; } }
@@ -75,17 +76,15 @@ public final class GameActivity extends Activity {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF tmp = new RectF();
         private final Path star = new Path();
-        private float carX, targetX, roadW, roadCenter, speed = 5f, dist;
+        private float carX, targetX, roadW, roadCenter, speed = 3.6f, dist;
         private int stars, ticks, padTop, padBottom;
         private boolean picked, crashed;
         private long lastSpawn, lastStar, lastTree, crashAt;
         private Car car = CARS[0];
-        private int pickHover = -1;
 
         GameView(Context c) {
             super(c);
             setWillNotDraw(false);
-            // 5-point star path, unit radius
             for (int i = 0; i < 10; i++) {
                 double a = -Math.PI / 2 + i * Math.PI / 5;
                 float r = i % 2 == 0 ? 1f : 0.45f;
@@ -95,10 +94,13 @@ public final class GameActivity extends Activity {
             star.close();
         }
 
+        private float laneX(int lane) { return roadCenter + (lane - 1) * roadW / 3f; }
+        private float laneW() { return roadW / 3f; }
+        private float carY() { return getHeight() - padBottom - Ui.dp(130); }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked();
             float x = e.getX(), y = e.getY();
-            // exit button (top-right, below the status bar)
             float ex = getWidth() - Ui.dp(16) - Ui.dp(18), ey = padTop + Ui.dp(12) + Ui.dp(18);
             if (Math.hypot(x - ex, y - ey) < Ui.dp(26)) { if (a == MotionEvent.ACTION_DOWN && getContext() instanceof Activity) ((Activity) getContext()).finish(); return true; }
             if (!picked) {
@@ -149,15 +151,29 @@ public final class GameActivity extends Activity {
             postInvalidateOnAnimation();
         }
 
-        private float carY() { return getHeight() - padBottom - Ui.dp(130); }
+        private float playerSpeed() { return Math.min(10f, 3.6f + car.boost + dist / 320f * 0.5f); }
 
-        private float playerSpeed() { return Math.min(11f, 3.6f + car.boost + dist / 260f * 0.6f); }
+        /** True when a lane has no road object in the vertical band [y0, y1]. */
+        private boolean laneClear(int lane, float y0, float y1) {
+            for (Ob o : obs) {
+                if (o.lane != lane || o.kind >= TREE) continue;
+                if (o.y + o.h / 2 > y0 && o.y - o.h / 2 < y1) return false;
+            }
+            return true;
+        }
+
+        private int pickLane(boolean anywhere) {
+            List<Integer> free = new ArrayList<>();
+            for (int l = 0; l < 3; l++) if (laneClear(l, anywhere ? -600 : -200, anywhere ? getHeight() + 200 : Ui.dp(40))) free.add(l);
+            if (free.isEmpty()) return -1;
+            return free.get(rnd.nextInt(free.size()));
+        }
 
         private void step() {
             ticks++;
             speed = playerSpeed();
             dist += speed * 0.6f;
-            carX += (targetX - carX) * car.grip * 1.4f;
+            carX += (targetX - carX) * car.grip * 1.6f;
             float half = Ui.dp(car.width / 2 + 2);
             if (carX < roadCenter - roadW / 2 + half) carX = roadCenter - roadW / 2 + half;
             if (carX > roadCenter + roadW / 2 - half) carX = roadCenter + roadW / 2 - half;
@@ -165,17 +181,16 @@ public final class GameActivity extends Activity {
             float scroll = speed * 2.2f;
             for (int i = obs.size() - 1; i >= 0; i--) {
                 Ob o = obs.get(i);
-                o.y += scroll - o.speed * 2.2f;   // slower vehicles drift towards you, faster ones pull away
-                if (o.y > getHeight() + 120 || o.y < -400) { obs.remove(i); continue; }
+                o.y += scroll - o.speed * 2.2f;
+                if (o.y > getHeight() + 140 || o.y < -500) { obs.remove(i); continue; }
                 if (o.kind == STAR) {
-                    if (Math.hypot(o.x - carX, o.y - carY()) < Ui.dp(24)) {
+                    if (Math.hypot(o.x - carX, o.y - carY()) < Ui.dp(26)) {
                         stars++; vibrate(getContext(), 15); obs.remove(i);
                         for (int k = 0; k < 10; k++) sparks.add(new Spark(o.x, o.y, (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, 14));
                     }
                     continue;
                 }
-                if (o.kind >= TREE) continue;   // roadside scenery never collides
-                // collision: axis-aligned boxes with a little forgiveness
+                if (o.kind >= TREE) continue;
                 float cw = Ui.dp(car.width) * 0.36f, ch = Ui.dp(car.length) * 0.40f;
                 if (Math.abs(o.x - carX) < cw + o.w / 2 && Math.abs(o.y - carY()) < ch + o.h / 2) {
                     crashed = true; crashAt = now; vibrate(getContext(), 380);
@@ -183,34 +198,42 @@ public final class GameActivity extends Activity {
                     break;
                 }
             }
-            // spawn traffic / rocks / stars / scenery
-            if (now - lastSpawn > Math.max(420, 1000 - speed * 40)) {
+            // traffic and rocks: spawn only into a clear lane so nothing ever overlaps
+            if (now - lastSpawn > Math.max(600, 1400 - speed * 50)) {
                 lastSpawn = now;
-                Ob o = new Ob();
                 int k = rnd.nextInt(10);
-                o.kind = k < 2 ? ROCK : k < 4 ? BIKE : k < 8 ? CAR_OB : BUS;
-                switch (o.kind) {
-                    case ROCK: o.w = Ui.dp(30); o.h = o.w; o.speed = 0; break;
-                    case BIKE: o.w = Ui.dp(12); o.h = Ui.dp(26); o.speed = speed * (0.5f + rnd.nextFloat() * 0.15f); break;
-                    case CAR_OB: Car c = CARS[rnd.nextInt(CARS.length)]; o.variant = rnd.nextInt(CARS.length); o.w = Ui.dp(c.width); o.h = Ui.dp(c.length); o.speed = speed * (0.68f + rnd.nextFloat() * 0.22f); break;
-                    default: o.w = Ui.dp(34); o.h = Ui.dp(78); o.speed = speed * (0.62f + rnd.nextFloat() * 0.18f);
+                int kind = k < 2 ? ROCK : k < 4 ? BIKE : k < 8 ? CAR_OB : BUS;
+                int lane = pickLane(kind == ROCK);
+                if (lane >= 0) {
+                    Ob o = new Ob();
+                    o.kind = kind; o.lane = lane;
+                    float laneFactor = LANE_SPEED[lane];
+                    switch (kind) {
+                        case ROCK: o.w = Ui.dp(30); o.h = o.w; o.speed = 0; break;
+                        case BIKE: o.w = Ui.dp(12); o.h = Ui.dp(26); o.speed = speed * laneFactor; break;
+                        case CAR_OB: Car c = CARS[rnd.nextInt(CARS.length)]; o.variant = rnd.nextInt(CARS.length); o.w = Ui.dp(c.width); o.h = Ui.dp(c.length); o.speed = speed * laneFactor; break;
+                        default: o.w = Ui.dp(34); o.h = Ui.dp(78); o.speed = speed * laneFactor;
+                    }
+                    o.x = laneX(lane);
+                    o.y = -o.h * 2;
+                    obs.add(o);
                 }
-                o.x = roadCenter + (rnd.nextFloat() - 0.5f) * (roadW - o.w - Ui.dp(20));
-                o.y = -o.h * 2;
-                obs.add(o);
             }
-            if (now - lastStar > 1500) {
+            if (now - lastStar > 2400) {
                 lastStar = now;
-                Ob s = new Ob(); s.kind = STAR; s.w = s.h = Ui.dp(24); s.x = roadCenter + (rnd.nextFloat() - 0.5f) * (roadW - Ui.dp(60)); s.y = -40;
-                obs.add(s);
+                int lane = pickLane(false);
+                if (lane >= 0) {
+                    Ob s = new Ob(); s.kind = STAR; s.lane = lane; s.w = s.h = Ui.dp(24); s.x = laneX(lane); s.y = -40; s.speed = speed * LANE_SPEED[lane];
+                    obs.add(s);
+                }
             }
-            if (now - lastTree > 260) {
+            if (now - lastTree > 240) {
                 lastTree = now;
                 Ob s = new Ob(); s.kind = rnd.nextBoolean() ? TREE : BUSH; s.variant = rnd.nextInt(3);
                 s.w = Ui.dp(s.kind == TREE ? 44 : 34); s.h = s.w; s.speed = 0;
                 float side = rnd.nextBoolean() ? -1 : 1;
-                s.x = roadCenter + side * (roadW / 2 + Ui.dp(22) + rnd.nextFloat() * (w() / 2 - roadW / 2 - Ui.dp(60)));
-                if (Math.abs(s.x - roadCenter) > roadW / 2 + Ui.dp(18)) { s.y = -s.h * 2; obs.add(s); }
+                s.x = roadCenter + side * (roadW / 2 + Ui.dp(24) + rnd.nextFloat() * (w() / 2 - roadW / 2 - Ui.dp(66)));
+                if (Math.abs(s.x - roadCenter) > roadW / 2 + Ui.dp(20)) { s.y = -s.h * 2; obs.add(s); }
             }
             for (int i = sparks.size() - 1; i >= 0; i--) { Spark sp = sparks.get(i); sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.3f; if (--sp.life <= 0) sparks.remove(i); }
         }
@@ -219,31 +242,26 @@ public final class GameActivity extends Activity {
 
         // ---------------- drawing ----------------
         private void drawWorld(Canvas c, int w, int h, Theme t) {
-            // grass with a soft vertical gradient
             p.setShader(new LinearGradient(0, 0, 0, h, t.dark ? 0xFF1B2620 : 0xFFA7BAA7, t.dark ? 0xFF141C18 : 0xFF8FA68F, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, p);
             p.setShader(null);
-            // road + shoulders
             p.setColor(t.dark ? 0xFF3A3F47 : 0xFF6B7078);
             c.drawRect(roadCenter - roadW / 2 - Ui.dp(6), 0, roadCenter + roadW / 2 + Ui.dp(6), h, p);
             p.setShader(new LinearGradient(roadCenter - roadW / 2, 0, roadCenter + roadW / 2, 0, t.dark ? 0xFF262A31 : 0xFF555A61, t.dark ? 0xFF2F343B : 0xFF60656C, Shader.TileMode.CLAMP));
             c.drawRect(roadCenter - roadW / 2, 0, roadCenter + roadW / 2, h, p);
             p.setShader(null);
-            // edge lines
             p.setColor(0xFFF4F1DE);
             c.drawRect(roadCenter - roadW / 2, 0, roadCenter - roadW / 2 + Ui.dp(4), h, p);
             c.drawRect(roadCenter + roadW / 2 - Ui.dp(4), 0, roadCenter + roadW / 2, h, p);
-            // two lanes of dashes
             p.setColor(0xFFE6DFCC);
             float dashH = Ui.dp(30), gap = Ui.dp(28), off = (ticks * speed * 2.2f) % (dashH + gap);
-            for (int lane = -1; lane <= 1; lane += 2) {
-                float lx = roadCenter + lane * roadW / 4;
+            for (int lane = 0; lane < 2; lane++) {
+                float lx = roadCenter - roadW / 2 + roadW * (lane + 1) / 3f;
                 for (float y = -dashH + off; y < h; y += dashH + gap) c.drawRoundRect(lx - Ui.dp(2), y, lx + Ui.dp(2), y + dashH, 2, 2, p);
             }
-            // roadside scenery first, then road objects
             for (Ob o : obs) if (o.kind == TREE || o.kind == BUSH) drawTree(c, o, t);
-            for (Ob o : obs) if (o.kind == STAR) drawStar(c, o.x, o.y, Ui.dp(12), 0xFFFFD166, 1f);
             for (Ob o : obs) if (o.kind == ROCK) drawRock(c, o);
+            for (Ob o : obs) if (o.kind == STAR) drawStar(c, o.x, o.y, Ui.dp(12), 0xFFFFD166, 1f);
             for (Ob o : obs) if (o.kind == BIKE) drawBike(c, o);
             for (Ob o : obs) if (o.kind == CAR_OB || o.kind == BUS) drawVehicle(c, o);
             for (Spark sp : sparks) { p.setColor(0xFFFFD166); p.setAlpha(Math.max(0, sp.life * 15)); c.drawCircle(sp.x, sp.y, Ui.dp(2.5f), p); }
@@ -292,63 +310,71 @@ public final class GameActivity extends Activity {
             p.setColor(0xFF1B263B); c.drawRoundRect(x - Ui.dp(2.5f), y - Ui.dp(13), x + Ui.dp(2.5f), y + Ui.dp(13), 3, 3, p);
             p.setColor(0xFF0D1B2A); c.drawCircle(x, y - Ui.dp(12), Ui.dp(4), p); c.drawCircle(x, y + Ui.dp(12), Ui.dp(4), p);
             p.setColor(0xFFD4C4A8); c.drawCircle(x, y - Ui.dp(12), Ui.dp(1.5f), p); c.drawCircle(x, y + Ui.dp(12), Ui.dp(1.5f), p);
-            p.setColor(0xFFB07D4B); c.drawCircle(x, y - Ui.dp(2), Ui.dp(5), p);   // rider
+            p.setColor(0xFFB07D4B); c.drawCircle(x, y - Ui.dp(2), Ui.dp(5), p);
             p.setColor(0xFFF4F1DE); c.drawCircle(x, y - Ui.dp(5), Ui.dp(3.2f), p);
         }
 
-        private void drawVehicle(Canvas c, Ob o) {
-            float x = o.x, y = o.y, w = o.w, h = o.h;
-            int body = o.kind == BUS ? 0xFF778D7A : CARS[o.variant].body;
-            int roof = o.kind == BUS ? 0xFFF4F1DE : CARS[o.variant].roof;
-            // shadow
-            p.setColor(0x66000000); c.drawRoundRect(x - w / 2 + Ui.dp(3), y - h / 2 + Ui.dp(4), x + w / 2 + Ui.dp(3), y + h / 2 + Ui.dp(4), Ui.dp(9), Ui.dp(9), p);
-            // body with a left-to-right gradient for depth
-            p.setShader(new LinearGradient(x - w / 2, 0, x + w / 2, 0, lighten(body, 0.12f), darken(body, 0.18f), Shader.TileMode.CLAMP));
-            c.drawRoundRect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, Ui.dp(9), Ui.dp(9), p);
+        /** Draws any vehicle (player or traffic) by shape: bus / coupe / hatch. */
+        private void drawBody(Canvas c, float x, float y, int body, int roof, int accent, float widthDp, float lengthDp, int shape) {
+            float w = Ui.dp(widthDp), h = Ui.dp(lengthDp);
+            p.setShader(new LinearGradient(x - w / 2, 0, x + w / 2, 0, lighten(body, 0.15f), darken(body, 0.2f), Shader.TileMode.CLAMP));
+            c.drawRoundRect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, Ui.dp(shape == 1 ? 12 : 9), Ui.dp(shape == 1 ? 12 : 9), p);
             p.setShader(null);
-            // roof panel + windshield + rear window
-            p.setColor(roof);
-            c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(o.kind == BUS ? 14 : 11), x + w / 2 - Ui.dp(4), y + h / 2 - Ui.dp(o.kind == BUS ? 12 : 9), Ui.dp(5), Ui.dp(5), p);
-            p.setColor(0xFF1B263B);
-            c.drawRoundRect(x - w / 2 + Ui.dp(5), y - h / 2 + Ui.dp(5), x + w / 2 - Ui.dp(5), y - h / 2 + Ui.dp(o.kind == BUS ? 12 : 10), Ui.dp(3), Ui.dp(3), p);
-            if (o.kind == BUS) {  // windows along a bus
+            if (shape == 0) {   // bus: navy roof band, windows along the sides, cream stripe
+                p.setColor(roof); c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(13), x + w / 2 - Ui.dp(4), y + h / 2 - Ui.dp(10), Ui.dp(5), Ui.dp(5), p);
                 p.setColor(0xFF1B263B);
-                for (int i = 0; i < 3; i++) c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(20 + i * 14), x + w / 2 - Ui.dp(4), y - h / 2 + Ui.dp(28 + i * 14), 3, 3, p);
+                for (int i = 0; i < 3; i++) c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(19 + i * 13), x + w / 2 - Ui.dp(4), y - h / 2 + Ui.dp(26 + i * 13), 3, 3, p);
+                p.setColor(accent); c.drawRoundRect(x - w / 2 + Ui.dp(5), y + h / 2 - Ui.dp(9), x + w / 2 - Ui.dp(5), y + h / 2 - Ui.dp(4), Ui.dp(2), Ui.dp(2), p);
+            } else if (shape == 1) {   // coupe: low roof, stripe over the middle, rear spoiler
+                p.setColor(roof); c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(15), x + w / 2 - Ui.dp(4), y + h / 2 - Ui.dp(10), Ui.dp(6), Ui.dp(6), p);
+                p.setColor(accent); c.drawRect(x - Ui.dp(2.5f), y - h / 2 + Ui.dp(2), x + Ui.dp(2.5f), y + h / 2 - Ui.dp(2), p);
+                p.setColor(darken(body, 0.35f)); c.drawRoundRect(x - w / 2 + Ui.dp(3), y + h / 2 - Ui.dp(6), x + w / 2 - Ui.dp(3), y + h / 2 - Ui.dp(2), 3, 3, p);
+            } else {   // hatch: roof rack rails
+                p.setColor(roof); c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(14), x + w / 2 - Ui.dp(4), y + h / 2 - Ui.dp(10), Ui.dp(6), Ui.dp(6), p);
+                p.setColor(accent);
+                c.drawRect(x - w / 2 + Ui.dp(7), y - h / 2 + Ui.dp(16), x - w / 2 + Ui.dp(9), y + h / 2 - Ui.dp(12), p);
+                c.drawRect(x + w / 2 - Ui.dp(9), y - h / 2 + Ui.dp(16), x + w / 2 - Ui.dp(7), y + h / 2 - Ui.dp(12), p);
             }
-            // headlights
+            p.setColor(0xFF1B263B);
+            c.drawRoundRect(x - w / 2 + Ui.dp(5), y - h / 2 + Ui.dp(shape == 0 ? 4 : 5), x + w / 2 - Ui.dp(5), y - h / 2 + Ui.dp(shape == 0 ? 11 : 11), Ui.dp(3), Ui.dp(3), p);
             p.setColor(0xFFFFE9A8);
             c.drawCircle(x - w * 0.3f, y - h / 2 + Ui.dp(2.5f), Ui.dp(2.5f), p);
             c.drawCircle(x + w * 0.3f, y - h / 2 + Ui.dp(2.5f), Ui.dp(2.5f), p);
+        }
+
+        private void drawVehicle(Canvas c, Ob o) {
+            float x = o.x, y = o.y;
+            p.setColor(0x66000000); c.drawRoundRect(x - o.w / 2 + Ui.dp(3), y - o.h / 2 + Ui.dp(4), x + o.w / 2 + Ui.dp(3), y + o.h / 2 + Ui.dp(4), Ui.dp(9), Ui.dp(9), p);
+            if (o.kind == BUS) drawBody(c, x, y, 0xFF778D7A, 0xFFF4F1DE, 0xFF0D1B2A, 34, 78, 0);
+            else { Car car = CARS[o.variant]; drawBody(c, x, y, car.body, car.roof, car.accent, car.width, car.length, car.shape); }
         }
 
         private void drawCar(Canvas c, float x, float y, Car car, float tilt) {
             c.save();
             c.rotate(tilt, x, y);
             float w = Ui.dp(car.width), h = Ui.dp(car.length);
+            p.setColor(0x335F7A63); c.drawCircle(x, y, Math.max(w, h) * 0.72f, p);   // soft ring: this one is you
             p.setColor(0x77000000); c.drawRoundRect(x - w / 2 + Ui.dp(3), y - h / 2 + Ui.dp(5), x + w / 2 + Ui.dp(3), y + h / 2 + Ui.dp(5), Ui.dp(10), Ui.dp(10), p);
-            p.setShader(new LinearGradient(x - w / 2, 0, x + w / 2, 0, lighten(car.body, 0.15f), darken(car.body, 0.2f), Shader.TileMode.CLAMP));
-            c.drawRoundRect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, Ui.dp(10), Ui.dp(10), p);
-            p.setShader(null);
-            p.setColor(car.roof);
-            c.drawRoundRect(x - w / 2 + Ui.dp(4), y - h / 2 + Ui.dp(14), x + w / 2 - Ui.dp(4), y + h / 2 - Ui.dp(10), Ui.dp(6), Ui.dp(6), p);
-            p.setColor(0xFF1B263B);
-            c.drawRoundRect(x - w / 2 + Ui.dp(5), y - h / 2 + Ui.dp(5), x + w / 2 - Ui.dp(5), y - h / 2 + Ui.dp(12), Ui.dp(3), Ui.dp(3), p);
-            p.setColor(car.accent);
-            c.drawRoundRect(x - w / 2 + Ui.dp(6), y + h / 2 - Ui.dp(9), x + w / 2 - Ui.dp(6), y + h / 2 - Ui.dp(4), Ui.dp(2), Ui.dp(2), p);
-            p.setColor(0xFFFFE9A8);
-            c.drawCircle(x - w * 0.3f, y - h / 2 + Ui.dp(2.5f), Ui.dp(2.5f), p);
-            c.drawCircle(x + w * 0.3f, y - h / 2 + Ui.dp(2.5f), Ui.dp(2.5f), p);
+            drawBody(c, x, y, car.body, car.roof, car.accent, car.width, car.length, car.shape);
             c.restore();
         }
 
+        private String distText() { return dist < 1000 ? Math.round(dist) + " m" : String.format(java.util.Locale.getDefault(), "%.1f km", dist / 1000.0); }
+
         private void drawHud(Canvas c, int w, int h, Theme t) {
             float top = padTop + Ui.dp(12);
-            p.setColor(0xAA0D1B2A); c.drawRoundRect(Ui.dp(14), top, Ui.dp(150), top + Ui.dp(36), Ui.dp(12), Ui.dp(12), p);
-            p.setColor(0xFFF4F1DE); p.setTextAlign(Paint.Align.LEFT); p.setTypeface(Ui.MEDIUM); p.setTextSize(sp(16));
-            c.drawText(Math.round(dist) + " m", Ui.dp(26), top + Ui.dp(24), p);
-            drawStar(c, Ui.dp(92), top + Ui.dp(18), Ui.dp(8), 0xFFFFD166, 1f);
-            c.drawText(String.valueOf(stars), Ui.dp(106), top + Ui.dp(24), p);
-            // exit button
+            String d = distText();
+            p.setTypeface(Ui.MEDIUM); p.setTextSize(sp(16));
+            float dw = p.measureText(d);
+            String starText = "  " + stars;
+            float sw = p.measureText(starText);
+            float boxW = Ui.dp(24) + dw + Ui.dp(22) + Ui.dp(16) + sw + Ui.dp(16);
+            p.setColor(0xAA0D1B2A); c.drawRoundRect(Ui.dp(14), top, Ui.dp(14) + boxW, top + Ui.dp(36), Ui.dp(12), Ui.dp(12), p);
+            p.setColor(0xFFF4F1DE); p.setTextAlign(Paint.Align.LEFT);
+            c.drawText(d, Ui.dp(26), top + Ui.dp(24), p);
+            float sx = Ui.dp(26) + dw + Ui.dp(24);
+            drawStar(c, sx, top + Ui.dp(18), Ui.dp(8), 0xFFFFD166, 1f);
+            c.drawText(starText, sx + Ui.dp(6), top + Ui.dp(24), p);
             float ex = w - Ui.dp(16) - Ui.dp(18), ey = top + Ui.dp(18);
             p.setColor(0xAA0D1B2A); c.drawCircle(ex, ey, Ui.dp(18), p);
             p.setColor(0xFFF4F1DE); p.setStrokeWidth(Ui.dp(2.4f)); p.setStrokeCap(Paint.Cap.ROUND);
@@ -366,19 +392,19 @@ public final class GameActivity extends Activity {
             float cy = h * 0.52f, slot = w / (CARS.length + 1f);
             for (int i = 0; i < CARS.length; i++) {
                 float cx = slot * (i + 1);
-                p.setColor(t.surface); c.drawRoundRect(cx - slot / 2 + Ui.dp(5), cy - Ui.dp(54), cx + slot / 2 - Ui.dp(5), cy + Ui.dp(58), Ui.dp(18), Ui.dp(18), p);
+                p.setColor(t.surface); c.drawRoundRect(cx - slot / 2 + Ui.dp(5), cy - Ui.dp(62), cx + slot / 2 - Ui.dp(5), cy + Ui.dp(62), Ui.dp(18), Ui.dp(18), p);
                 p.setColor(t.outline); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Ui.dp(1));
-                c.drawRoundRect(cx - slot / 2 + Ui.dp(5), cy - Ui.dp(54), cx + slot / 2 - Ui.dp(5), cy + Ui.dp(58), Ui.dp(18), Ui.dp(18), p);
+                c.drawRoundRect(cx - slot / 2 + Ui.dp(5), cy - Ui.dp(62), cx + slot / 2 - Ui.dp(5), cy + Ui.dp(62), Ui.dp(18), Ui.dp(18), p);
                 p.setStyle(Paint.Style.FILL);
-                c.save(); c.scale(1.15f, 1.15f, cx, cy); drawCar(c, cx, cy - Ui.dp(10), CARS[i], 0); c.restore();
+                c.save(); c.scale(1.25f, 1.25f, cx, cy); drawCar(c, cx, cy - Ui.dp(10), CARS[i], 0); c.restore();
                 p.setColor(t.onSurface); p.setTypeface(Ui.MEDIUM); p.setTextSize(sp(10)); p.setTextAlign(Paint.Align.CENTER);
                 String name = CARS[i].name;
                 int sp1 = name.indexOf(' ');
-                if (sp1 > 0) { c.drawText(name.substring(0, sp1), cx, cy + Ui.dp(34), p); c.drawText(name.substring(sp1 + 1), cx, cy + Ui.dp(47), p); }
-                else c.drawText(name, cx, cy + Ui.dp(40), p);
+                if (sp1 > 0) { c.drawText(name.substring(0, sp1), cx, cy + Ui.dp(40), p); c.drawText(name.substring(sp1 + 1), cx, cy + Ui.dp(53), p); }
+                else c.drawText(name, cx, cy + Ui.dp(46), p);
             }
             p.setColor(t.onSurfaceVariant); p.setTypeface(Ui.REGULAR); p.setTextSize(sp(13));
-            c.drawText("tap a car to start", w / 2f, cy + Ui.dp(90), p);
+            c.drawText("tap a car to start", w / 2f, cy + Ui.dp(94), p);
         }
 
         private void drawCrash(Canvas c, int w, int h, Theme t) {
@@ -386,7 +412,7 @@ public final class GameActivity extends Activity {
             p.setColor(0xFFF4F1DE); p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Ui.SERIF); p.setTextSize(sp(36)); c.drawText("Crashed!", w / 2f, h / 2f - Ui.dp(30), p);
             p.setTypeface(Ui.REGULAR); p.setTextSize(sp(16));
-            c.drawText("You drove " + Math.round(dist) + " m  ·  ★ " + stars, w / 2f, h / 2f + Ui.dp(10), p);
+            c.drawText("You drove " + distText() + "  ·  ★ " + stars, w / 2f, h / 2f + Ui.dp(10), p);
             p.setTextSize(sp(14)); p.setColor(0xFFD4C4A8);
             c.drawText("tap to choose a ride again", w / 2f, h / 2f + Ui.dp(44), p);
         }

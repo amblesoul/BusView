@@ -10,6 +10,7 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.graphics.Rect;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -23,9 +24,14 @@ public final class SheetLayout extends FrameLayout {
     private View background, pinned, sheet, handle;
     private FrameLayout overlay;
     private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(44);
+    private static final int EXPANDED = 0, PEEK = 1, MINI = 2;
+    private int state = PEEK;
+    private int lastInnerH;
+    private boolean downInSheet;
+    private final Rect hitRect = new Rect();
     private final int gap = Ui.dp(8);   // floating card: gap to the screen edges like the top card
     private boolean candidate, dragging;
-    private float downY;
+    private float downY, downX;
     private int downTop, slop;
     private VelocityTracker vt;
     private ValueAnimator anim;
@@ -64,6 +70,12 @@ public final class SheetLayout extends FrameLayout {
     }
     public void setExpanded(boolean expanded, boolean animate) { animateTo(expanded ? minTop : peekTop, animate); }
 
+    /** Keeps the sheet's state (expanded / peek / minimised) when the window height changes — e.g. when the keyboard opens. */
+    private void keepState(int innerH) {
+        if (lastInnerH != 0 && lastInnerH != innerH && !dragging) sheetTop = posOf(state);
+        lastInnerH = innerH;
+    }
+
     private int levelAbove(int top) { return top > peekTop + Ui.dp(8) ? peekTop : minTop; }
     private int levelBelow(int top) { return top < peekTop - Ui.dp(8) ? peekTop : miniTop; }
     private int nearest(int top) {
@@ -74,8 +86,11 @@ public final class SheetLayout extends FrameLayout {
     }
     public int getSheetHeight() { return getHeight() - getPaddingBottom() - (getPaddingTop() + sheetTop); }
 
+    private int posOf(int st) { return st == EXPANDED ? minTop : st == PEEK ? peekTop : miniTop; }
+
     private void animateTo(int target, boolean animate) {
         if (anim != null) anim.cancel();
+        state = target == minTop ? EXPANDED : target == peekTop ? PEEK : MINI;
         if (animate) {
             ValueAnimator a = ValueAnimator.ofInt(sheetTop, target);
             a.setDuration(300);
@@ -112,6 +127,7 @@ public final class SheetLayout extends FrameLayout {
         peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(120), innerH * 30 / 100));
         miniTop = Math.max(peekTop, innerH - Ui.dp(32) - gap);
         if (sheetTop == 0) sheetTop = peekTop;
+        keepState(innerH);
         sheetTop = Math.max(minTop, Math.min(miniTop, sheetTop));
         sheet.measure(MeasureSpec.makeMeasureSpec(w - 2 * gap, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH - sheetTop - gap, MeasureSpec.EXACTLY));
         overlay.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH, MeasureSpec.EXACTLY));
@@ -133,15 +149,28 @@ public final class SheetLayout extends FrameLayout {
         switch (a) {
             case MotionEvent.ACTION_DOWN:
                 candidate = e.getY() >= sheetScreenTop() - Ui.dp(4) && e.getY() <= sheetScreenTop() + handleZone;
-                downY = e.getY(); downTop = sheetTop; dragging = false;
+                downInSheet = e.getY() >= sheetScreenTop();
+                downY = e.getY(); downX = e.getX(); downTop = sheetTop; dragging = false;
                 if (anim != null) { anim.cancel(); anim = null; }
                 if (vt != null) vt.recycle();
                 vt = VelocityTracker.obtain(); vt.addMovement(e);
                 return false;
-            case MotionEvent.ACTION_MOVE:
+            case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
-                if (candidate && !dragging && Math.abs(e.getY() - downY) > slop) { dragging = true; return true; }
+                float dy = e.getY() - downY, dx = e.getX() - downX;
+                if (!dragging && Math.abs(dy) > slop * 2 && Math.abs(dy) > Math.abs(dx) * 1.3f) {
+                    if (candidate) { dragging = true; return true; }
+                    if (downInSheet) {
+                        // swipe-through: at the top of a list a downward drag lowers the sheet; at the bottom an upward drag raises it
+                        getHitRect(hitRect);
+                        View sc = findScrollable(sheet, hitRect.left + (int) e.getX(), hitRect.top + (int) e.getY());
+                        boolean atTop = sc == null || !sc.canScrollVertically(-1);
+                        boolean atBottom = sc == null || !sc.canScrollVertically(1);
+                        if ((dy > 0 && atTop && sheetTop < miniTop - Ui.dp(2)) || (dy < 0 && atBottom && sheetTop > minTop + Ui.dp(2))) { dragging = true; return true; }
+                    }
+                }
                 return dragging;
+            }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (vt != null) { vt.recycle(); vt = null; }
@@ -164,7 +193,11 @@ public final class SheetLayout extends FrameLayout {
             case MotionEvent.ACTION_UP: {
                 float vy = 0;
                 if (vt != null) { vt.addMovement(e); vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); vt.recycle(); vt = null; }
-                int target = vy < -500 ? levelAbove(sheetTop) : vy > 500 ? levelBelow(sheetTop) : nearest(sheetTop);
+                int target;
+                boolean wentDown = sheetTop > downTop + Ui.dp(10), wentUp = sheetTop < downTop - Ui.dp(10);
+                if (vy < -700 || (wentUp && Math.abs(vy) < 700)) target = wentDown ? nearest(sheetTop) : levelAbove(Math.min(sheetTop, downTop));
+                else if (vy > 700 || (wentDown && Math.abs(vy) < 700)) target = levelBelow(Math.max(sheetTop, downTop));
+                else target = nearest(sheetTop);
                 dragging = false;
                 animateTo(target, true);
                 return true;
@@ -177,6 +210,24 @@ public final class SheetLayout extends FrameLayout {
                 return true;
         }
     }
+
+    /** Deepest scrollable view under a point (root coordinates), or null. */
+    private static View findScrollable(View v, int x, int y) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof android.widget.ScrollView || v instanceof android.widget.ListView || v instanceof android.webkit.WebView) return v;
+        if (!(v instanceof ViewGroup)) return null;
+        ViewGroup g = (ViewGroup) v;
+        for (int i = g.getChildCount() - 1; i >= 0; i--) {
+            View c = g.getChildAt(i);
+            c.getHitRect(hitTmp);
+            if (!hitTmp.contains(x, y)) continue;
+            View r = findScrollable(c, x, y);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private static final Rect hitTmp = new Rect();
 
     /** Small round "handle" bar view used by callers. */
     public static LinearLayout handleZone(Context c) {
