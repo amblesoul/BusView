@@ -1,0 +1,6 @@
+app/build/
+.harness/
+dist/
+*.keystore
+node_modules/
+.DS_Store

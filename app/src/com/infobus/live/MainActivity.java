@@ -1,0 +1,634 @@
+package com.infobus.live;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.location.Location;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/** Home: full-screen live map, compact bar with the tab buttons always on the map, and a peeking bottom sheet. */
+public final class MainActivity extends Activity implements Screen.Host, SwipePager.OnPage, Live.Listener {
+    private static final String[] CHIP_TITLES = {"Favorites", "Recent", "All Buses", "Trip"};
+    private static final int[] CHIP_ICONS = {R.drawable.ic_star, R.drawable.ic_clock, R.drawable.ic_bus, R.drawable.ic_route};
+
+    private SheetLayout root;
+    private MapView map;
+    private TextView cityLabel;
+    private SwipePager pager;
+    private TextView[] chips;
+    private Screen[] screens;
+    private FrameLayout pinned;
+    private final Handler timer = new Handler(Looper.getMainLooper());
+    private boolean mapCentered, routesLoading;
+    private int routesVersion;
+
+    // bus card (shown when a bus marker is tapped)
+    private FrameLayout busCard;
+    private TextView bcTitle, bcAt, bcFill, bcEta, bcStatus, bcWarn, bcStops, bcHide;
+    private Model.Bus selectedBus;
+    private int bcToken;
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            Live.refresh(false);
+            int p = pager.getPage();
+            if (p >= 0 && p < screens.length) screens[p].refresh();
+            if (App.state.city != null && System.currentTimeMillis() - App.state.routesLoadedAt > 60000) loadRoutes(false);
+            if (selectedBus != null) refreshBusCard();
+            timer.postDelayed(this, 5000);
+        }
+    };
+
+    @Override protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(newBase);
+        Ui.applyThemeOverride(this, newBase);
+    }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Theme.init(this);
+        setupWindow();
+        buildUi();
+        setupCity();
+        timer.postDelayed(tick, 5000);
+        if (!Loc.granted(this)) Loc.request(this);   // your position is always shown on the map
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 11);
+        }
+        Updates.schedule(this);
+        Updates.check(this, new Updates.Cb() { @Override public void done(Updates.Release r, Exception err) { if (err == null && Updates.isNewer(MainActivity.this, r)) toast("BusView " + r.versionName + " is available — Settings ▸ Updates"); } });
+        handleIntent(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); }
+
+    private void handleIntent(Intent i) {
+        if (i != null && i.getBooleanExtra("updates", false)) {
+            root.postDelayed(new Runnable() {
+                @Override public void run() { Dialogs.settings(MainActivity.this, new Runnable() { @Override public void run() { reloadForLanguage(); } }); }
+            }, 500);
+        }
+    }
+
+    @Override protected void onDestroy() {
+        timer.removeCallbacks(tick);
+        Live.removeListener(this);
+        super.onDestroy();
+    }
+
+    private void setupWindow() {
+        Window w = getWindow();
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Theme.get().background);
+        View d = w.getDecorView();
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+        if (Build.VERSION.SDK_INT >= 23 && !Theme.get().dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26 && !Theme.get().dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        d.setSystemUiVisibility(flags);
+    }
+
+    private void buildUi() {
+        final Theme t = Theme.get();
+        root = new SheetLayout(this);
+        root.setBackgroundColor(t.background);
+
+        map = new MapView(this);
+        map.minScale = 1 << 10;
+        map.listener = new MapView.Listener() {
+            @Override public void onTap(double lat, double lon) { hideBusCard(); }
+            @Override public void onBusTap(Model.Bus bus) { showBus(bus); }
+        };
+
+        // ---------- pinned bar: title + city + info, then the tab buttons ----------
+        pinned = new FrameLayout(this);
+        LinearLayout bar = Ui.col(this);
+        bar.setBackground(Ui.rounded(Ui.withAlpha(t.surface, 0.94f), 0));
+        LinearLayout titleRow = Ui.row(this);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(6), Ui.dp(2));
+        LinearLayout brand = Ui.col(this);
+        brand.addView(Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
+        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 9.5f, Ui.REGULAR, t.onSurfaceVariant);
+        brand.addView(tagline, new LinearLayout.LayoutParams(-2, -2));
+        titleRow.addView(brand, new LinearLayout.LayoutParams(-2, -2));
+        cityLabel = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        cityLabel.setSingleLine(true);
+        cityLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cityLabel.setCompoundDrawablePadding(Ui.dp(2));
+        cityLabel.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_chevron, t.onSurfaceVariant, 12), null, null, null);
+        cityLabel.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        cityLabel.setBackground(Ui.ripple(t.surface, 8));
+        cityLabel.setClickable(true);
+        cityLabel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { changeCity(); }
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1f);
+        clp.leftMargin = Ui.dp(6);
+        titleRow.addView(cityLabel, clp);
+        View settings = Ui.iconButton(this, R.drawable.ic_settings, t.onSurfaceVariant, t.surface, 12);
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { Dialogs.settings(MainActivity.this, new Runnable() { @Override public void run() { reloadForLanguage(); } }); }
+        });
+        titleRow.addView(settings, new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(34)));
+        View info = Ui.iconButton(this, R.drawable.ic_info, t.onSurfaceVariant, t.surface, 12);
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { Dialogs.about(MainActivity.this); }
+        });
+        titleRow.addView(info, new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(34)));
+        bar.addView(titleRow);
+
+        HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
+        chipsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chipsRow = Ui.row(this);
+        chipsRow.setPadding(Ui.dp(10), Ui.dp(2), Ui.dp(10), Ui.dp(8));
+        chips = new TextView[CHIP_TITLES.length];
+        for (int i = 0; i < CHIP_TITLES.length; i++) {
+            final int idx = i;
+            TextView chip = Ui.chip(this, CHIP_TITLES[i], CHIP_ICONS[i]);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { pager.setPage(idx, true); }
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = Ui.dp(6);
+            chipsRow.addView(chip, cp);
+            chips[i] = chip;
+        }
+        chipsScroll.addView(chipsRow);
+        bar.addView(chipsScroll);
+        pinned.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // ---------- sheet: handle + swipeable pages ----------
+        LinearLayout sheet = Ui.col(this);
+        sheet.setBackground(Ui.rounded(t.surfaceContainer, 24));
+        sheet.setElevation(Ui.dp(6));
+        sheet.setClipToOutline(true);
+        LinearLayout handle = SheetLayout.handleZone(this);
+        sheet.addView(handle);
+        pager = new SwipePager(this);
+        screens = new Screen[]{new FavoritesScreen(this), new RecentScreen(this), new RoutesScreen(this), new RouteMakerScreen(this)};
+        for (Screen s : screens) { s.setHost(this); pager.addView(s, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); }
+        pager.setOnPage(this);
+        sheet.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        root.setParts(map, pinned, sheet, handle);
+        root.setSheetListener(new SheetLayout.SheetListener() {
+            @Override public void onSheet(int topPx, int heightPx) {
+                map.setViewportInsets(pinned.getHeight(), heightPx);
+                positionBusCard(heightPx);
+            }
+        });
+
+        // floating map buttons on the right edge (overlay = always above the sheet, always touchable)
+        final LinearLayout fab = Ui.col(this);
+        View zoomIn = Ui.iconButton(this, R.drawable.ic_plus, t.onSurface, t.surface, 14);
+        zoomIn.setElevation(Ui.dp(2));
+        zoomIn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { map.zoomIn(); }
+        });
+        View zoomOut = Ui.iconButton(this, R.drawable.ic_minus, t.onSurface, t.surface, 14);
+        zoomOut.setElevation(Ui.dp(2));
+        zoomOut.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { map.zoomOut(); }
+        });
+        View locate = Ui.iconButton(this, R.drawable.ic_locate, t.primary, t.surface, 14, 15);
+        locate.setElevation(Ui.dp(2));
+        locate.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { locateMe(); }
+        });
+        fab.addView(zoomIn);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
+        fp.topMargin = Ui.dp(6);
+        fab.addView(zoomOut, fp);
+        fab.addView(locate, fp);
+        final FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        flp.rightMargin = Ui.dp(8);
+        root.overlay().addView(fab, flp);
+        root.post(new Runnable() {
+            @Override public void run() {
+                flp.topMargin = pinned.getHeight() + Ui.dp(8);
+                fab.setLayoutParams(flp);
+            }
+        });
+
+        busCard = buildBusCard();
+        root.overlay().addView(busCard);
+        busCard.setVisibility(View.GONE);
+
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                root.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                return insets;
+            }
+        });
+        root.post(new Runnable() {
+            @Override public void run() { map.setViewportInsets(pinned.getHeight(), root.getSheetHeight()); }
+        });
+        onPage(0);
+    }
+
+    private FrameLayout buildBusCard() {
+        Theme t = Theme.get();
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setBackground(Ui.rounded(t.surface, 16));
+        wrap.setElevation(Ui.dp(3));
+        wrap.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(8));
+        LinearLayout card = Ui.col(this);
+        card.setPadding(0, 0, Ui.dp(24), 0);
+        bcTitle = Ui.text(this, "", 14, Ui.MEDIUM, t.onSurface);
+        bcAt = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        bcFill = Ui.text(this, "", 12, Ui.MEDIUM, t.onSurface);
+        bcEta = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        bcStatus = Ui.text(this, "", 12, Ui.MEDIUM, t.green);
+        bcWarn = Ui.text(this, "", 12, Ui.MEDIUM, t.orange);
+        bcWarn.setCompoundDrawablePadding(Ui.dp(6));
+        bcWarn.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_alert, t.orange, 14), null, null, null);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, -2);
+        p1.topMargin = Ui.dp(2);
+        card.addView(bcTitle);
+        card.addView(bcAt, p1);
+        card.addView(bcFill, p1);
+        card.addView(bcEta, p1);
+        card.addView(bcStatus, p1);
+        card.addView(bcWarn, p1);
+        LinearLayout actions = Ui.row(this);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        bcStops = Ui.text(this, "View all stops ›", 12, Ui.MEDIUM, t.primary);
+        bcStops.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(10), Ui.dp(4));
+        bcStops.setBackground(Ui.ripple(t.surface, 8));
+        bcStops.setClickable(true);
+        bcStops.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (selectedBus != null) openRoute(selectedBus.routeId, -1); }
+        });
+        actions.addView(bcStops);
+        bcHide = Ui.text(this, "Remove from map", 12, Ui.MEDIUM, t.orange);
+        bcHide.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(8), Ui.dp(4));
+        bcHide.setBackground(Ui.ripple(t.surface, 8));
+        bcHide.setClickable(true);
+        bcHide.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { hideRouteFromMap(); }
+        });
+        actions.addView(bcHide);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
+        ap.topMargin = Ui.dp(4);
+        card.addView(actions, ap);
+        wrap.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View close = Ui.icon(this, R.drawable.ic_close, t.onSurfaceVariant, 16);
+        close.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        close.setBackground(Ui.ripple(t.surface, 12));
+        close.setClickable(true);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { hideBusCard(); }
+        });
+        wrap.addView(close, new FrameLayout.LayoutParams(Ui.dp(28), Ui.dp(28), Gravity.TOP | Gravity.END));
+        FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        wlp.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(10));
+        wrap.setLayoutParams(wlp);
+        return wrap;
+    }
+
+    private void positionBusCard(int sheetHeight) {
+        if (busCard == null) return;
+        ViewGroup.LayoutParams lp0 = busCard.getLayoutParams();
+        if (lp0 instanceof FrameLayout.LayoutParams) {
+            ((FrameLayout.LayoutParams) lp0).bottomMargin = sheetHeight + Ui.dp(8);
+            busCard.setLayoutParams(lp0);
+        }
+    }
+
+    private void showBus(Model.Bus bus) {
+        if (selectedBus != null && selectedBus.id == bus.id) { hideBusCard(); return; }   // tap again = deselect
+        selectedBus = bus;
+        map.selectedBusId = bus.id;
+        Model.Route r = App.state.routeById.get(bus.routeId);
+        bcTitle.setText("Route " + (r != null ? r.number : "?") + " · bus " + bus.name);
+        bcAt.setText("Locating…");
+        bcEta.setText("");
+        bcStatus.setText("");
+        busCard.setVisibility(View.VISIBLE);
+        refreshBusCard();
+    }
+
+    private void refreshBusCard() {
+        if (selectedBus == null) return;
+        final Model.Bus bus = selectedBus;
+        final Model.Route r = App.state.routeById.get(bus.routeId);
+        if (r == null) return;
+        final int token = ++bcToken;
+        final int cid = App.state.city != null ? App.state.city.id : -1;
+        List<Model.Station> st = App.state.stationsByRoute.get(bus.routeId);
+        if (st != null) renderBusCard(token, bus, r, st);
+        else if (cid > 0) Api.stations(cid, bus.routeId, new Api.Cb() {
+            @Override public void done(Object res, Exception err) {
+                if (res == null) return;
+                List<Model.Station> list = Model.stations(res);
+                App.state.stationsByRoute.put(bus.routeId, list);
+                if (token == bcToken) renderBusCard(token, bus, r, list);
+            }
+        });
+    }
+
+    private void renderBusCard(final int token, final Model.Bus bus, final Model.Route r, final List<Model.Station> st) {
+        String at = Loc.busAt(st, bus);
+        bcAt.setText((at.isEmpty() ? "" : "At " + at + " · ") + Math.round(bus.speed) + " km/h");
+        bcFill.setText(bus.capacity > 0 ? "Fill " + bus.fillPct + "% · " + bus.filling + " of " + bus.capacity + " seats" : "Fill not reported by this bus");
+        double off = Model.distToRoute(r, bus.lat, bus.lon);
+        String stale = Health.staleReason(bus);
+        if (bus.offline) bcWarn.setText("This bus is offline — no GPS signal right now");
+        else if (stale != null) bcWarn.setText("Might be offline: " + stale);
+        else if (off > 80) bcWarn.setText("Looks off its route (" + Math.round(off / 10.0) * 10 + " m from the line) — it may go offline");
+        else bcWarn.setText("");
+        List<Model.Station> fwd = new ArrayList<>(), bwd = new ArrayList<>();
+        for (Model.Station x : st) (x.forward ? fwd : bwd).add(x);
+        android.location.Location l = Loc.last(this);
+        Theme t = Theme.get();
+        if (l == null) {
+            bcEta.setText("Allow location to see your stop");
+            bcStatus.setTextColor(t.gray);
+            bcStatus.setText("No location yet");
+            return;
+        }
+        Arrivals.Info info = Arrivals.evaluate(fwd, bwd, bus, l.getLatitude(), l.getLongitude());
+        if (info.yourStop != null) {
+            bcEta.setText("Your stop: " + info.yourStop.displayName() + " · " + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), info.yourStop.lat, info.yourStop.lon)) + " away");
+        } else bcEta.setText("");
+        if (info.passed) {
+            bcStatus.setTextColor(t.orange);
+            bcStatus.setText(info.stopsAway == 0 ? "At your stop now" : "Already passed your stop");
+            return;
+        }
+        bcStatus.setTextColor(t.green);
+        bcStatus.setText("Arriving in ~" + Widgets.mins(info.etaSec) + " · " + info.stopsAway + (info.stopsAway == 1 ? " stop away" : " stops away"));
+        // sharpen with the prediction API when it has this bus
+        if (App.state.city != null && info.yourStop != null) {
+            Api.prediction(App.state.city.id, info.yourStop.id, new Api.Cb() {
+                @Override public void done(Object res, Exception err) {
+                    if (token != bcToken || selectedBus == null || selectedBus.id != bus.id) return;
+                    if (res == null) return;
+                    for (Model.Pred p : Model.preds(res)) {
+                        if (p.routeId == bus.routeId && p.imei.equals(bus.imei)) {
+                            bcStatus.setText("Arriving in " + Widgets.mins(p.sec) + " · " + "predicted");
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    /** Hide the route from the map (deselect); it stays in favorites. */
+    private void hideRouteFromMap() {
+        if (selectedBus == null) return;
+        int rid = selectedBus.routeId;
+        App.store.setSelected(rid, false);
+        Live.recompute();
+        hideBusCard();
+        applyLive();
+        int p = pager.getPage();
+        if (p >= 0 && p < screens.length) screens[p].refresh();
+        Model.Route r = App.state.routeById.get(rid);
+        toast("Route " + (r != null ? r.number : "") + " hidden from the map");
+    }
+
+    private void hideBusCard() {
+        selectedBus = null;
+        map.selectedBusId = -1;
+        map.invalidate();
+        busCard.setVisibility(View.GONE);
+    }
+
+    // ---------- pager / host ----------
+    @Override public void onPage(int i) {
+        for (int c = 0; c < chips.length; c++) Ui.selectChip(chips[c], c == i);
+        screens[i].onShow();
+    }
+
+    @Override public void showPage(int index) { pager.setPage(index, true); }
+
+    @Override public void openRoute(int routeId, int stationId) {
+        if (App.state.city == null) return;
+        App.store.addRecent(routeId);
+        Live.recompute();
+        Intent in = new Intent(this, RouteDetailActivity.class);
+        in.putExtra("cid", App.state.city.id).putExtra("rid", routeId).putExtra("sid", stationId);
+        startActivity(in);
+    }
+
+    @Override public void toast(String text) { Ui.toast(this, text); }
+
+    @Override public void lockPager(boolean locked) { pager.setLocked(locked); }
+
+    @Override public void selectionChanged() { Live.recompute(); applyLive(); Live.refresh(true); }
+
+    // ---------- data ----------
+    private void setupCity() {
+        if (App.state.countries.isEmpty()) {
+            Api.countries(new Api.Cb() {
+                @Override public void done(Object res, Exception err) {
+                    if (res != null) App.state.countries = Model.countries(res);
+                    setupCity();
+                }
+            });
+            return;
+        }
+        if (App.state.cities.isEmpty()) {
+            Api.cities(App.store.countryId(), new Api.Cb() {
+                @Override public void done(Object res, Exception err) {
+                    if (res != null) App.state.cities = Model.cities(res);
+                    setupCity();
+                }
+            });
+            return;
+        }
+        int cid = App.store.cityId();
+        boolean found = false;
+        for (Model.City c : App.state.cities) if (c.id == cid) found = true;
+        if (!found && !App.state.cities.isEmpty()) { cid = App.state.cities.get(0).id; App.store.setCityId(cid); }
+        loadCity(cid);
+    }
+
+    private void loadCity(final int cid) {
+        Api.city(cid, new Api.Cb() {
+            @Override public void done(Object res, Exception err) {
+                if (res == null) { cityLabel.setText("Couldn't reach infobus.kz"); return; }
+                Model.City c = Model.obj(res) == null ? null : Model.City.parse(Model.obj(res));
+                if (c == null) return;
+                App.state.city = c;
+                App.state.cityMessage = c.message;
+                App.state.routes = new ArrayList<>();
+                App.state.routeById.clear();
+                App.state.stationsByRoute.clear();
+                App.state.allStations = null;
+                map.clearBuses();
+                map.setRoutes(null);
+                cityLabel.setText("· " + c.name);
+                if (!mapCentered && c.located) { map.setCenter(c.lat, c.lon, 1L << c.zoom); mapCentered = true; }
+                Live.recompute();
+                Live.addListener(MainActivity.this);
+                loadRoutes(true);
+                loadStations();
+            }
+        });
+    }
+
+    private boolean stationsLoading;
+
+    /** One-time per city: whole-city route↔stop map + station details (same model as the official app). */
+    private void loadStations() {
+        if (App.state.city == null || stationsLoading || App.state.allStations != null) return;
+        stationsLoading = true;
+        final int cid = App.state.city.id;
+        final Object[] rs = new Object[1], all = new Object[1];
+        final int[] pending = {2};
+        final Runnable done = new Runnable() {
+            @Override public void run() {
+                if (--pending[0] > 0) return;
+                stationsLoading = false;
+                if (rs[0] == null || all[0] == null) return;
+                App.state.stationsByRoute = Model.joinStations(rs[0], all[0]);
+                App.state.allStations = Model.stations(all[0]);
+                int p = pager.getPage();
+                if (p >= 0 && p < screens.length) screens[p].refresh();
+                applyLive();
+            }
+        };
+        Api.routeStations(cid, new Api.Cb() {
+            @Override public void done(Object res, Exception err) { rs[0] = res; done.run(); }
+        });
+        Api.allStations(cid, new Api.Cb() {
+            @Override public void done(Object res, Exception err) { all[0] = res; done.run(); }
+        });
+    }
+
+    /** Names are transliterated at display time, so a language switch only needs a refresh. */
+    public void reloadForLanguage() {
+        int p = pager.getPage();
+        for (Screen sc : screens) sc.refresh();
+        if (p >= 0 && p < screens.length) screens[p].onShow();
+        applyLive();
+        map.invalidate();
+    }
+
+    public void changeCity() {
+        Dialogs.pickCity(this, new Runnable() {
+            @Override public void run() { mapCentered = false; loadCity(App.store.cityId()); }
+        });
+    }
+
+    private void loadRoutes(final boolean first) {
+        if (App.state.city == null || routesLoading) return;
+        routesLoading = true;
+        final int v = ++routesVersion;
+        Api.routes(App.state.city.id, new Api.Cb() {
+            @Override public void done(Object res, Exception err) {
+                routesLoading = false;
+                if (res == null || v != routesVersion) { if (first && res == null) toast("Couldn't load routes"); return; }
+                List<Model.Route> rs = Model.routes(res);
+                Collections.sort(rs, new Comparator<Model.Route>() {
+                    @Override public int compare(Model.Route a, Model.Route b) {
+                        int na, nb;
+                        try { na = Integer.parseInt(a.number.trim()); nb = Integer.parseInt(b.number.trim()); return na != nb ? (na < nb ? -1 : 1) : a.name.compareTo(b.name); }
+                        catch (NumberFormatException e) { return a.number.compareTo(b.number); }
+                    }
+                });
+                App.state.routes = rs;
+                App.state.routeById.clear();
+                for (Model.Route r : rs) App.state.routeById.put(r.id, r);
+                App.state.routesLoadedAt = System.currentTimeMillis();
+                Live.recompute();
+                int p = pager.getPage();
+                if (p >= 0 && p < screens.length) screens[p].onShow();
+                applyLive();
+                Live.refresh(true);
+            }
+        });
+    }
+
+    @Override public void onUpdate() { applyLive(); }
+
+    private void applyLive() {
+        map.setRoutes(Live.watchedRoutes());
+        List<Model.Station> stops = new ArrayList<>();
+        java.util.Set<Integer> watched = new java.util.HashSet<>(Live.watching());
+        for (int i = 0; i < Live.watching().size(); i++) {
+            int rid = Live.watching().get(i);
+            map.updateRoute(rid, Live.busesFor(rid));
+            List<Model.Station> l = App.state.stationsByRoute.get(rid);
+            if (l != null) stops.addAll(l);
+        }
+        for (Integer rid : map.trackedRoutes()) if (!watched.contains(rid)) map.removeRoute(rid);   // deselected → gone at once
+        map.setMinorStops(stops, 1L << 15);   // stop dots appear once you zoom in
+        updateWalkLine();
+    }
+
+    private void locateMe() {
+        if (!Loc.granted(this)) { Loc.request(this); return; }
+        Location last = Loc.last(this);
+        if (last != null) map.animateTo(last.getLatitude(), last.getLongitude(), Math.max(map.getScale(), 1L << 15), 600);
+        else toast("Location not available yet – tap again");
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        Loc.onPermissionResult(this, ok);
+        if (ok) locateMe();
+    }
+
+    private double userLat, userLon;
+    private boolean hasUser;
+
+    @Override protected void onResume() {
+        super.onResume();
+        Live.addListener(this);
+        applyLive();
+        Loc.start(this, new Loc.Update() {
+            @Override public void onLocation(double lat, double lon) { onUserLocation(lat, lon); }
+        });
+    }
+
+    @Override protected void onPause() { Loc.stop(); super.onPause(); }
+
+    private void onUserLocation(double lat, double lon) {
+        userLat = lat; userLon = lon; hasUser = true;
+        map.setUserLocation(lat, lon);
+        updateWalkLine();
+        if (selectedBus != null) refreshBusCard();
+    }
+
+    /** Dashed walking line from you to the nearest stop of the routes on the map. */
+    private void updateWalkLine() {
+        if (!hasUser) { map.clearWalk(); return; }
+        Model.Station best = null; double bd = Double.MAX_VALUE;
+        for (int i = 0; i < Live.watching().size(); i++) {
+            List<Model.Station> l = App.state.stationsByRoute.get(Live.watching().get(i));
+            if (l == null) continue;
+            for (Model.Station st : l) {
+                if (st.lat == 0 && st.lon == 0) continue;
+                double d = Model.dist(userLat, userLon, st.lat, st.lon);
+                if (d < bd) { bd = d; best = st; }
+            }
+        }
+        if (best != null) map.setWalkTo(best.lat, best.lon); else map.clearWalk();
+    }
+}

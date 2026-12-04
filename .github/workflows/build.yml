@@ -1,0 +1,23 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - name: Build (debug-signed, for CI only)
+        run: |
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          MIN_SDK=21 VERSION_CODE="${{ github.run_number }}" VERSION_NAME="0.0-ci${{ github.run_number }}" sh scripts/build-apk.sh app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BusView-ci
+          path: app/build/*.apk

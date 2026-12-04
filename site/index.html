@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BusView — live buses for Kokshetau</title>
+<meta name="description" content="BusView shows live buses on a minimal map: which bus is coming to your stop, how full it is, and when it arrives.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0D1B2A;--navy2:#1B263B;--slate:#415A77;--cream:#F4F1DE;--sand:#D4C4A8;--sage:#5F7A63}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--navy);font-family:Poppins,system-ui,sans-serif;line-height:1.55}
+  .wrap{max-width:960px;margin:0 auto;padding:28px 22px 60px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--sand);padding-bottom:18px}
+  h1{font-family:"DM Serif Display",serif;font-weight:400;font-size:44px;margin:0;line-height:1.05}
+  .tag{color:var(--slate);font-size:14px;margin-top:4px}
+  nav a{color:var(--slate);text-decoration:none;margin-left:18px;font-size:14px}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center;padding:42px 0 10px}
+  .hero h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:32px;margin:0 0 10px}
+  .hero p{color:var(--slate);margin:0 0 18px}
+  .btn{display:inline-block;background:var(--navy);color:var(--cream);padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:500}
+  .btn.small{padding:10px 16px;font-size:14px}
+  .btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--sand)}
+  .card{background:#FBF9F1;border:1px solid var(--sand);border-radius:22px;padding:22px}
+  .card h3{font-family:"DM Serif Display",serif;font-weight:400;font-size:24px;margin:0 0 6px}
+  .card p{color:var(--slate);margin:0 0 14px;font-size:14px}
+  ul{padding-left:18px;color:var(--slate);font-size:15px}
+  ul li{margin:4px 0}
+  section{padding:22px 0}
+  footer{color:var(--slate);font-size:13px;border-top:1px solid var(--sand);padding-top:16px;margin-top:20px}
+  code{background:var(--sand);padding:1px 6px;border-radius:6px;font-size:13px}
+  @media(max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>BusView</h1>
+      <div class="tag">by Azaan · for friends &amp; fellow students · live data © Infobus / KazInterSoft</div>
+    </div>
+    <nav>
+      <a href="#download">Download</a>
+      <a href="https://github.com/OWNER/BusView/releases">Releases</a>
+      <a href="https://github.com/OWNER/BusView/issues">Issues</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h2>Which bus is coming to <em>my</em> stop?</h2>
+      <p>BusView puts the live map first. Pick routes from the list and they appear at once — top-down buses heading the right way, your position always shown, a dashed line to the stop nearest to you, and an honest <strong>arriving / passed</strong> verdict for every bus.</p>
+      <a class="btn" id="download" href="#download">Download BusView <span id="ver"></span></a>
+      <a class="btn ghost small" style="margin-left:8px" href="https://github.com/OWNER/BusView/issues/new/choose">Report a bug</a>
+    </div>
+    <div class="card">
+      <h3 id="latest">Latest release</h3>
+      <p id="notes">Loading…</p>
+      <ul>
+        <li>Light &amp; dark minimal maps (Esri / OpenStreetMap)</li>
+        <li>Favorites with ★, map visibility with 👁, multi-route tracking</li>
+        <li>Fill %, off-route warnings, transliterated stop names</li>
+        <li>Bug reports &amp; suggestions land straight in GitHub issues</li>
+        <li>Android 5.0+ · no accounts · ~370 KB</li>
+      </ul>
+    </div>
+  </div>
+
+  <section>
+    <div class="card">
+      <h3>Install</h3>
+      <p>Download the APK below, open it and allow "install from this source" when Android asks. The app checks for updates automatically and lets you know when a new release is available.</p>
+      <a class="btn small" id="apk" href="#">Getting download link…</a>
+      <p style="margin-top:12px;font-size:13px">Data: <a href="https://infobus.kz">infobus.kz</a> · Map © Esri · OpenStreetMap contributors · Reports via Cloudflare Workers → GitHub.</p>
+    </div>
+  </section>
+
+  <footer>BusView is an independent client for the public Infobus data, developed by Azaan. Not affiliated with KazInterSoft.</footer>
+</div>
+<script>
+  fetch('/latest.json').then(r=>r.json()).then(j=>{
+    document.getElementById('ver').textContent='v'+j.versionName;
+    document.getElementById('notes').textContent=j.notes;
+    const a=document.getElementById('apk'); a.href=j.apkUrl; a.textContent='Download BusView '+j.versionName+' (.apk)';
+  }).catch(()=>{document.getElementById('notes').textContent='See the releases page for the latest APK.';});
+</script>
+</body>
+</html>

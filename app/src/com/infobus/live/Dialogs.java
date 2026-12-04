@@ -1,0 +1,546 @@
+package com.infobus.live;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/** Dialogs: country → city picker, searchable stop picker, map layer chooser, about. */
+public final class Dialogs {
+    public interface StopCb { void onPick(Model.Station s); }
+
+    private static final Object[][] SOCIAL = {
+            {"YouTube", "https://youtube.com/@amblesoul", R.drawable.ic_youtube},
+            {"Instagram", "https://www.instagram.com/amble.soul", R.drawable.ic_instagram},
+            {"LinkedIn", "https://www.linkedin.com/in/dr-azaan/", R.drawable.ic_linkedin},
+    };
+
+    private Dialogs() {}
+
+    public static void pickCity(final Activity a, final Runnable onDone) {
+        if (App.state.countries.isEmpty()) {
+            Api.countries(new Api.Cb() {
+                @Override public void done(Object res, Exception err) {
+                    if (err != null || res == null) { toast(a, "Couldn't load countries"); return; }
+                    App.state.countries = Model.countries(res);
+                    showCountries(a, onDone);
+                }
+            });
+        } else showCountries(a, onDone);
+    }
+
+    private static void showCountries(final Activity a, final Runnable onDone) {
+        final List<Model.Country> cs = App.state.countries;
+        String[] names = new String[cs.size()];
+        int checked = 0;
+        for (int i = 0; i < cs.size(); i++) { names[i] = cs.get(i).name; if (cs.get(i).id == App.store.countryId()) checked = i; }
+        AlertDialog.Builder builder = new AlertDialog.Builder(a)
+                .setTitle("Country")
+                .setSingleChoiceItems(adapter(a, names), checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        d.dismiss();
+                        App.store.setCountryId(cs.get(which).id);
+                        loadCities(a, cs.get(which).id, onDone);
+                    }
+                })
+                .setNegativeButton("Cancel", null);
+        show(builder);
+    }
+
+    private static void loadCities(final Activity a, int countryId, final Runnable onDone) {
+        Api.cities(countryId, new Api.Cb() {
+            @Override public void done(Object res, Exception err) {
+                if (err != null || res == null) { toast(a, "Couldn't load cities"); return; }
+                App.state.cities = Model.cities(res);
+                showCities(a, onDone);
+            }
+        });
+    }
+
+    private static void showCities(final Activity a, final Runnable onDone) {
+        final List<Model.City> cs = App.state.cities;
+        String[] names = new String[cs.size()];
+        int checked = 0;
+        for (int i = 0; i < cs.size(); i++) { names[i] = cs.get(i).name; if (cs.get(i).id == App.store.cityId()) checked = i; }
+        AlertDialog.Builder b = new AlertDialog.Builder(a)
+                .setTitle("City")
+                .setSingleChoiceItems(adapter(a, names), checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        d.dismiss();
+                        App.store.setCityId(cs.get(which).id);
+                        if (onDone != null) onDone.run();
+                    }
+                })
+                .setNegativeButton("Cancel", null);
+        show(b);
+    }
+
+    public static void pickStop(Activity a, final StopCb cb) {
+        final List<Model.Station> all = App.state.allStations;
+        if (all == null) return;
+        List<Model.Station> sorted = new ArrayList<>(all);
+        Collections.sort(sorted, new Comparator<Model.Station>() {
+            @Override public int compare(Model.Station x, Model.Station y) { return x.name.compareToIgnoreCase(y.name); }
+        });
+        final List<Model.Station> shown = new ArrayList<>(sorted);
+        final List<String> names = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i++) names.add(sorted.get(i).displayName());
+
+        LinearLayout col = Ui.col(a);
+        col.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), 0);
+        final EditText search = new EditText(a);
+        search.setHint("Search stop");
+        search.setSingleLine(true);
+        search.setTextSize(15);
+        col.addView(search, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(44)));
+        final ListView list = new ListView(a);
+        final ArrayAdapter<String> adapter = new ArrayAdapter<String>(a, android.R.layout.simple_list_item_1, names) {
+            @Override public View getView(int position, View convert, ViewGroup parent) {
+                TextView t = (TextView) super.getView(position, convert, parent);
+                t.setTextColor(Theme.get().onSurface);
+                t.setTextSize(15);
+                t.setPadding(Ui.dp(2), Ui.dp(10), Ui.dp(2), Ui.dp(10));
+                return t;
+            }
+        };
+        list.setAdapter(adapter);
+        col.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(340)));
+
+        final AlertDialog d = new AlertDialog.Builder(a)
+                .setTitle("Choose a stop")
+                .setView(col)
+                .setNegativeButton("Cancel", null)
+                .create();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                String q = s.toString().trim().toLowerCase(Locale.getDefault());
+                shown.clear(); names.clear();
+                for (int i = 0; i < sorted.size(); i++) {
+                    Model.Station st = sorted.get(i);
+                    String dn = st.displayName();
+                    if (q.isEmpty() || dn.toLowerCase(Locale.getDefault()).contains(q) || st.name.toLowerCase(Locale.getDefault()).contains(q)) { shown.add(st); names.add(dn); }
+                }
+                adapter.notifyDataSetChanged();
+            }
+        });
+        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                d.dismiss();
+                cb.onPick(shown.get(position));
+            }
+        });
+        d.show();
+        style(d);
+        search.requestFocus();
+        InputMethodManager imm = (InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.showSoftInput(search, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    public static void pickRoutes(Activity a, final Runnable onDone) {
+        final List<Model.Route> routes = App.state.routes;
+        if (routes.isEmpty()) { toast(a, "Routes are still loading"); return; }
+        List<Integer> pinned = App.store.mapRoutes();
+        CharSequence[] items = new CharSequence[routes.size()];
+        boolean[] checked = new boolean[routes.size()];
+        for (int i = 0; i < routes.size(); i++) {
+            Model.Route r = routes.get(i);
+            items[i] = r.number + " · " + r.name;
+            checked[i] = pinned.contains(r.id);
+        }
+        AlertDialog.Builder rb = new AlertDialog.Builder(a)
+                .setTitle("Routes on the map — uncheck all to hide every bus")
+                .setMultiChoiceItems(items, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int which, boolean isChecked) { checked[which] = isChecked; }
+                })
+                .setPositiveButton("Show", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        List<Integer> ids = new ArrayList<>();
+                        for (int i = 0; i < checked.length; i++) if (checked[i]) ids.add(routes.get(i).id);
+                        App.store.setMapRoutes(ids);
+                        App.store.setMapAuto(false);
+                        Live.recompute();
+                        if (onDone != null) onDone.run();
+                    }
+                })
+                .setNeutralButton("Auto", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        App.store.setMapRoutes(new ArrayList<Integer>());
+                        App.store.setMapAuto(true);
+                        Live.recompute();
+                        if (onDone != null) onDone.run();
+                    }
+                })
+                .setNegativeButton("Cancel", null);
+        show(rb);
+    }
+
+    /** About: developer info + social links with their brand icons. */
+    public static void about(final Activity a) {
+        LinearLayout col = Ui.col(a);
+        col.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(12), Ui.dp(4));
+        TextView dev = Ui.text(a, "Developed by Azaan", 20, Ui.SERIF, Theme.get().onSurface);
+        col.addView(dev);
+        TextView line = Ui.text(a, "Kokshetau, Kazakhstan · follow me on", 12.5f, Ui.REGULAR, Theme.get().onSurfaceVariant);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = Ui.dp(4); lp.bottomMargin = Ui.dp(6);
+        col.addView(line, lp);
+        for (final Object[] s : SOCIAL) {
+            LinearLayout row = Ui.row(a);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView ic = Ui.icon(a, (Integer) s[2], Theme.get().primary, 20);
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
+            TextView name = Ui.text(a, (String) s[0], 13, Ui.MEDIUM, Theme.get().onSurface);
+            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.addView(Ui.icon(a, R.drawable.ic_chevron, Theme.get().onSurfaceVariant, 16));
+            row.setPadding(Ui.dp(4), Ui.dp(8), Ui.dp(4), Ui.dp(8));
+            row.setBackground(Ui.ripple(Theme.get().surface, 10));
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse((String) s[1]))); } catch (Exception ignore) {}
+                }
+            });
+            col.addView(row);
+        }
+        TextView data = Ui.text(a, "Live data © Infobus / KazInterSoft · Map © Esri · OpenStreetMap contributors", 11, Ui.REGULAR, Theme.get().onSurfaceVariant);
+        LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(-2, -2);
+        dp2.topMargin = Ui.dp(8);
+        col.addView(data, dp2);
+        AlertDialog d = new AlertDialog.Builder(a).setCustomTitle(padded(a, Ui.text(a, "BusView", 21, Ui.SERIF, Theme.get().onSurface))).setView(col).setPositiveButton("OK", null).create();
+        d.show();
+        style(d);
+    }
+
+    public static void info(Activity a, String title, String text) {
+        AlertDialog d = new AlertDialog.Builder(a).setTitle(title).setMessage(text).setPositiveButton("OK", null).create();
+        d.show();
+        style(d);
+    }
+
+    /** Applies the app typography to a system dialog: serif title, Poppins buttons, palette background. */
+    static void style(AlertDialog d) {
+        if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(Ui.rounded(Theme.get().surface, 22));
+        int titleId = d.getContext().getResources().getIdentifier("alertTitle", "id", "android");
+        TextView title = titleId == 0 ? null : (TextView) d.findViewById(titleId);
+        if (title != null) { title.setTypeface(Ui.SERIF); title.setTextSize(20); title.setTextColor(Theme.get().onSurface); }
+        int[] buttons = {android.R.id.button1, android.R.id.button2, android.R.id.button3};
+        for (int id : buttons) {
+            View b = d.findViewById(id);
+            if (b instanceof TextView) { ((TextView) b).setTypeface(Ui.MEDIUM); ((TextView) b).setTextColor(Theme.get().onSurfaceVariant); ((TextView) b).setTextSize(13); }
+        }
+    }
+
+    private static TextView label(Context c, String text, int topDp) {
+        TextView l = Ui.text(c, text, 10, Ui.MEDIUM, Theme.get().onSurfaceVariant);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = topDp;
+        lp.bottomMargin = Ui.dp(2);
+        l.setLayoutParams(lp);
+        return l;
+    }
+
+    private static LinearLayout.LayoutParams pad(int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = topDp;
+        return lp;
+    }
+
+    private static void openUrl(Activity a, String url) {
+        if (url == null || url.isEmpty()) return;
+        try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignore) {}
+    }
+
+    /** Bug / error / feature / suggestion → filed as a GitHub issue through the report worker. */
+    public static void report(final Activity a, String kind) {
+        Theme t = Theme.get();
+        final String[] kinds = {"Bug", "Error", "Feature request", "Suggestion"};
+        final String[] codes = {"bug", "error", "feature", "suggestion"};
+        final int[] picked = {0};
+        for (int i = 0; i < codes.length; i++) if (codes[i].equals(kind)) picked[0] = i;
+
+        LinearLayout col = Ui.col(a);
+        col.setPadding(Ui.dp(20), Ui.dp(2), Ui.dp(20), Ui.dp(2));
+        final TextView[] chips = new TextView[kinds.length];
+        LinearLayout chipRow = Ui.row(a);
+        for (int i = 0; i < kinds.length; i++) {
+            final int idx = i;
+            TextView chip = Ui.chip(a, kinds[i], 0);
+            Ui.selectChip(chip, i == picked[0]);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    picked[0] = idx;
+                    for (int k = 0; k < chips.length; k++) Ui.selectChip(chips[k], k == idx);
+                }
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = Ui.dp(6);
+            chipRow.addView(chip, cp);
+            chips[i] = chip;
+        }
+        col.addView(chipRow);
+        TextView note = Ui.text(a, "Describe it clearly and in detail so the developer can work on it promptly: what you did, what you expected, what happened, phone model, Android version. Reports that are not described properly might be left unseen.", 11.5f, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2);
+        np.topMargin = Ui.dp(10); np.bottomMargin = Ui.dp(6);
+        col.addView(note, np);
+        final EditText desc = new EditText(a);
+        desc.setHint("Your report…");
+        desc.setHintTextColor(t.onSurfaceVariant);
+        desc.setTextSize(13.5f);
+        desc.setTypeface(Ui.REGULAR);
+        desc.setTextColor(t.onSurface);
+        desc.setGravity(Gravity.TOP | Gravity.START);
+        desc.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        desc.setMinLines(5);
+        desc.setMaxLines(8);
+        desc.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+        desc.setBackground(Ui.rounded(t.surfaceVariant, 12));
+        col.addView(desc, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2));
+        final EditText contact = new EditText(a);
+        contact.setHint("Name / email / Telegram (optional)");
+        contact.setHintTextColor(t.onSurfaceVariant);
+        contact.setTextSize(13);
+        contact.setTypeface(Ui.REGULAR);
+        contact.setTextColor(t.onSurface);
+        contact.setSingleLine(true);
+        contact.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+        contact.setBackground(Ui.rounded(t.surfaceVariant, 12));
+        LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2);
+        cp2.topMargin = Ui.dp(8);
+        col.addView(contact, cp2);
+
+        ScrollView scroll = new ScrollView(a);
+        scroll.addView(col);
+        final AlertDialog d = new AlertDialog.Builder(a)
+                .setCustomTitle(padded(a, Ui.text(a, picked[0] < 2 ? "Report a bug" : "Suggest a feature", 21, Ui.SERIF, t.onSurface)))
+                .setView(scroll)
+                .setPositiveButton("Send", null)
+                .setNegativeButton("Cancel", null)
+                .create();
+        d.show();
+        style(d);
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String text = desc.getText().toString().trim();
+                if (text.length() < 10) { desc.setError("Please describe it in a bit more detail (at least 10 characters)"); return; }
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    o.put("type", codes[picked[0]]);
+                    o.put("text", text);
+                    o.put("contact", contact.getText().toString().trim());
+                    o.put("app", Updates.currentName(a) + " (" + Updates.currentCode(a) + ")");
+                    o.put("android", android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")");
+                    o.put("device", android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
+                    o.put("city", App.state.city == null ? "" : App.state.city.name);
+                    StringBuilder routes = new StringBuilder();
+                    for (Integer id : App.store.selected()) { Model.Route r = App.state.routeById.get(id); if (r != null) routes.append(r.number).append(' '); }
+                    o.put("routes", routes.toString().trim());
+                    o.put("lang", App.store.lang());
+                    o.put("theme", new String[]{"system", "light", "dark"}[App.store.themeMode()]);
+                } catch (Exception ignore) {}
+                v.setEnabled(false);
+                ((TextView) v).setText("Sending…");
+                final String payload = o.toString();
+                final Runnable doSend = new Runnable() {
+                    @Override public void run() { Api.postJson(App.store.reportUrl(), payload, new Api.Cb() {
+                    @Override public void done(Object res, Exception err) {
+                        d.dismiss();
+                        if (err != null) { Ui.toast(a, "Couldn't send — check your connection and try again"); return; }
+                        String msg = "Thanks! Your report was filed.";
+                        try { org.json.JSONObject r = new org.json.JSONObject(String.valueOf(res)); if (r.optInt("number") > 0) msg = "Thanks! Filed as issue #" + r.optInt("number"); } catch (Exception ignore) {}
+                        Ui.toast(a, msg);
+                    }
+                }); }
+                };
+                // the report endpoint comes from latest.json; fetch it first if we only have the built-in fallback
+                if (Updates.REPORT_URL.equals(App.store.reportUrl())) Updates.check(a, new Updates.Cb() {
+                    @Override public void done(Updates.Release r, Exception err) { doSend.run(); }
+                }); else doSend.run();
+            }
+        });
+    }
+
+    /** System list rows restyled to the app typography. */
+    private static ArrayAdapter<String> adapter(Context c, String[] items) {
+        return new ArrayAdapter<String>(c, android.R.layout.simple_list_item_1, items) {
+            @Override public View getView(int position, View convert, ViewGroup parent) {
+                TextView t = (TextView) super.getView(position, convert, parent);
+                t.setTextColor(Theme.get().onSurface);
+                t.setTextSize(14.5f);
+                t.setTypeface(Ui.REGULAR);
+                t.setPadding(Ui.dp(6), Ui.dp(12), Ui.dp(6), Ui.dp(12));
+                t.setMinimumHeight(Ui.dp(44));
+                return t;
+            }
+        };
+    }
+
+    private static View padded(Context c, View v) {
+        FrameLayout wrap = new FrameLayout(c);
+        wrap.setPadding(Ui.dp(20), Ui.dp(14), Ui.dp(20), 0);
+        wrap.addView(v);
+        return wrap;
+    }
+
+    private static AlertDialog show(AlertDialog.Builder b) { AlertDialog d = b.create(); d.show(); style(d); return d; }
+
+    /** Appearance (System / Light / Dark) and language (English = transliterated names). */
+    public static void settings(final Activity a, final Runnable onLanguageChanged) {
+        Theme t = Theme.get();
+        LinearLayout col = Ui.col(a);
+        col.setPadding(Ui.dp(20), Ui.dp(4), Ui.dp(20), Ui.dp(4));
+
+        col.addView(Ui.text(a, "APPEARANCE", 10, Ui.MEDIUM, t.onSurfaceVariant));
+        final String[] themes = {"System", "Light", "Dark"};
+        final TextView[] themeChips = new TextView[themes.length];
+        LinearLayout themeRow = Ui.row(a);
+        for (int i = 0; i < themes.length; i++) {
+            final int idx = i;
+            TextView chip = Ui.chip(a, themes[i], 0);
+            Ui.selectChip(chip, App.store.themeMode() == i);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    for (int k = 0; k < themeChips.length; k++) Ui.selectChip(themeChips[k], k == idx);
+                }
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = Ui.dp(6);
+            themeRow.addView(chip, cp);
+            themeChips[i] = chip;
+        }
+        LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-2, -2);
+        trp.topMargin = Ui.dp(6); trp.bottomMargin = Ui.dp(14);
+        col.addView(themeRow, trp);
+
+        col.addView(Ui.text(a, "STOP NAMES", 10, Ui.MEDIUM, t.onSurfaceVariant));
+        final String[] langs = {"English", "Русский", "Қазақша"};
+        final String[] codes = {"en", "ru", "kk"};
+        final int[] picked = {0};
+        String cur = App.store.lang();
+        for (int i = 0; i < codes.length; i++) if (codes[i].equals(cur)) picked[0] = i;
+        final TextView[] langChips = new TextView[langs.length];
+        LinearLayout langRow = Ui.row(a);
+        for (int i = 0; i < langs.length; i++) {
+            final int idx = i;
+            TextView chip = Ui.chip(a, langs[i], 0);
+            Ui.selectChip(chip, picked[0] == i);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    picked[0] = idx;
+                    for (int k = 0; k < langChips.length; k++) Ui.selectChip(langChips[k], k == idx);
+                }
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = Ui.dp(6);
+            langRow.addView(chip, cp);
+            langChips[i] = chip;
+        }
+        LinearLayout.LayoutParams lrp = new LinearLayout.LayoutParams(-2, -2);
+        lrp.topMargin = Ui.dp(6);
+        col.addView(langRow, lrp);
+        TextView note = Ui.text(a, "English shows stop names transliterated; Русский / Қазақша keep the original names.", 11.5f, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2);
+        np.topMargin = Ui.dp(8);
+        col.addView(note, np);
+
+        // UPDATES
+        col.addView(label(a, "UPDATES", Ui.dp(14)));
+        LinearLayout upRow = Ui.row(a);
+        upRow.setGravity(Gravity.CENTER_VERTICAL);
+        upRow.addView(Ui.text(a, "BusView " + Updates.currentName(a) + " (" + Updates.currentCode(a) + ")", 13, Ui.MEDIUM, t.onSurface), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView check = Ui.chip(a, "Check for updates", R.drawable.ic_refresh);
+        Ui.selectChip(check, false);
+        upRow.addView(check);
+        col.addView(upRow, pad(Ui.dp(6)));
+        final TextView upStatus = Ui.text(a, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        final TextView upLink = Ui.text(a, "Download the update ›", 13, Ui.MEDIUM, t.primary);
+        upLink.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+        upLink.setBackground(Ui.ripple(t.surface, 8));
+        upLink.setClickable(true);
+        upLink.setVisibility(View.GONE);
+        upStatus.setVisibility(View.GONE);
+        LinearLayout upCol = Ui.col(a);
+        upCol.addView(upStatus);
+        upCol.addView(upLink);
+        col.addView(upCol, pad(Ui.dp(4)));
+        check.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                upStatus.setVisibility(View.VISIBLE);
+                upLink.setVisibility(View.GONE);
+                upStatus.setText("Checking…");
+                Updates.check(a, new Updates.Cb() {
+                    @Override public void done(final Updates.Release r, Exception err) {
+                        if (err != null) { upStatus.setText("Couldn't check right now — try again."); return; }
+                        if (Updates.isNewer(a, r)) {
+                            upStatus.setText("Latest: " + r.versionName + (r.notes.isEmpty() ? "" : " — " + r.notes));
+                            upLink.setVisibility(View.VISIBLE);
+                            upLink.setOnClickListener(new View.OnClickListener() {
+                                @Override public void onClick(View v) { openUrl(a, r.apkUrl); }
+                            });
+                        } else upStatus.setText("You're on the latest version.");
+                    }
+                });
+            }
+        });
+
+        // FEEDBACK
+        col.addView(label(a, "FEEDBACK", Ui.dp(14)));
+        LinearLayout fbRow = Ui.row(a);
+        TextView bug = Ui.chip(a, "Report a bug", R.drawable.ic_alert);
+        TextView feat = Ui.chip(a, "Suggest a feature", R.drawable.ic_star_off);
+        LinearLayout.LayoutParams fcp = new LinearLayout.LayoutParams(-2, -2);
+        fcp.rightMargin = Ui.dp(6);
+        fbRow.addView(bug, fcp);
+        fbRow.addView(feat);
+        col.addView(fbRow, pad(Ui.dp(6)));
+        bug.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { report(a, "bug"); }
+        });
+        feat.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { report(a, "feature"); }
+        });
+
+        AlertDialog d = new AlertDialog.Builder(a).setCustomTitle(padded(a, Ui.text(a, "Settings", 21, Ui.SERIF, t.onSurface))).setView(col)
+                .setPositiveButton("Done", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dlg, int which) {
+                        int newTheme = 0;
+                        for (int i = 0; i < themeChips.length; i++) if (themeChips[i].isSelected()) newTheme = i;
+                        boolean themeChanged = newTheme != App.store.themeMode();
+                        boolean langChanged = !codes[picked[0]].equals(App.store.lang());
+                        App.store.setThemeMode(newTheme);
+                        App.store.setLang(codes[picked[0]]);
+                        if (langChanged && onLanguageChanged != null) onLanguageChanged.run();
+                        if (themeChanged) a.recreate();
+                    }
+                }).create();
+        d.show();
+        style(d);
+    }
+
+    private static String[] toArr(CharSequence[] in) { String[] out = new String[in.length]; for (int i = 0; i < in.length; i++) out[i] = String.valueOf(in[i]); return out; }
+    private static boolean[] toArr(boolean[] in) { return in; }
+
+    static void toast(Context c, String s) { if (c instanceof Activity) Ui.toast((Activity) c, s); }
+}

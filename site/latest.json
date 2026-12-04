@@ -1,0 +1,8 @@
+{
+  "versionCode": 7,
+  "versionName": "0.7.0",
+  "notes": "Off-route detection, fill %, walking line to your stop, bug reports and update checks.",
+  "apkUrl": "https://github.com/OWNER/BusView/releases/download/v0.7.0/BusView-0.7.0.apk",
+  "reportUrl": "https://busview-report.WORKERS_SUBDOMAIN.workers.dev/report",
+  "publishedAt": "2026-12-04"
+}

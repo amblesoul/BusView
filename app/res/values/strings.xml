@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BusView</string>
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_recent">Recent</string>
+    <string name="tab_all">All Buses</string>
+    <string name="tab_route">Trip</string>
+    <string name="attribution">© Esri · OpenStreetMap contributors</string>
+</resources>
