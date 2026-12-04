@@ -31,6 +31,6 @@ git add site/latest.json && git commit -q -m "Release v$NAME" && git -c http.ext
 # public page repo (README + site + manifest)
 rm -rf dist/public && mkdir -p dist/public && git clone -q "https://github.com/$OWNER/$PUBLIC.git" dist/public/public 2>/dev/null || true
 [ -d dist/public/public/.git ] && mv dist/public/public/* dist/public/public/.git dist/public/ 2>/dev/null && rmdir dist/public/public || (cd dist/public && git init -q -b main)
-cp site/index.html dist/public/index.html && cp site/latest.json dist/public/latest.json
+cp site/index.html site/latest.json site/README.public.md dist/public/ 2>/dev/null; mv dist/public/README.public.md dist/public/README.md; cp site/*.png dist/public/
 (cd dist/public && git add -A && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push -q "https://github.com/$OWNER/$PUBLIC.git" main)
 echo "Released v$NAME → https://github.com/$OWNER/$PUBLIC/releases/tag/v$NAME"

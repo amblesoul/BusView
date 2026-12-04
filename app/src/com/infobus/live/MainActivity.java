@@ -130,6 +130,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         LinearLayout titleRow = Ui.row(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         titleRow.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(6), Ui.dp(2));
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.logo);
+        LinearLayout.LayoutParams mk = new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30));
+        mk.rightMargin = Ui.dp(8);
+        titleRow.addView(mark, mk);
         LinearLayout brand = Ui.col(this);
         brand.addView(Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
         TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 9.5f, Ui.REGULAR, t.onSurfaceVariant);

@@ -201,6 +201,9 @@ public final class Dialogs {
     public static void about(final Activity a) {
         LinearLayout col = Ui.col(a);
         col.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(12), Ui.dp(4));
+        ImageView logo = new ImageView(a);
+        logo.setImageResource(R.drawable.logo);
+        col.addView(logo, new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
         TextView dev = Ui.text(a, "Developed by Azaan", 20, Ui.SERIF, Theme.get().onSurface);
         col.addView(dev);
         TextView line = Ui.text(a, "Kokshetau, Kazakhstan · follow me on", 12.5f, Ui.REGULAR, Theme.get().onSurfaceVariant);
