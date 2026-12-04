@@ -164,12 +164,25 @@ public final class Widgets {
     private static void styleChip(TextView chip, boolean on, boolean onCard, String[] text, int icon, int iconAlt) {
         Theme t = Theme.get();
         chip.setText(on ? text[0] : text[1]);
-        int fg, bg;
-        if (onCard) { bg = on ? t.onPrimary : Ui.withAlpha(t.onPrimary, 0.14f); fg = on ? t.primary : t.onPrimary; }
-        else { bg = on ? t.primary : t.surfaceVariant; fg = on ? t.onPrimary : t.onSurface; }
+        chip.setMinHeight(Ui.dp(30));
+        chip.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(12), Ui.dp(6));
+        int fg, bg, stroke = 0;
+        float strokeW = 0;
+        if (onCard) { bg = on ? t.onPrimary : android.graphics.Color.TRANSPARENT; fg = on ? t.primary : t.onPrimary; stroke = Ui.withAlpha(t.onPrimary, 0.45f); strokeW = on ? 0 : 1f; }
+        else { bg = on ? t.primary : t.surface; fg = on ? t.onPrimary : t.onSurface; stroke = t.outline; strokeW = on ? 0 : 1f; }
         chip.setTextColor(fg);
-        chip.setBackground(Ui.ripple(bg, 16));
+        chip.setBackground(Ui.rippleOver(strokeW > 0 ? Ui.outlined(bg, 15, stroke, strokeW) : Ui.rounded(bg, 15), 15));
         chip.setCompoundDrawablesRelative(Ui.scaledIcon(on ? icon : iconAlt, fg, 14), null, null, null);
+    }
+
+    /** Crowd level emoji by fill percentage. */
+    public static String fillEmoji(int pct) {
+        if (pct < 26) return "\uD83D\uDE01";          // 😁
+        if (pct < 50) return "\uD83D\uDE05";          // 😅
+        if (pct < 76) return "\uD83D\uDE10";          // 😐
+        if (pct < 95) return "\uD83D\uDE16";          // 😖
+        if (pct < 100) return "\uD83D\uDE2D";         // 😭
+        return "\uD83D\uDEA9\uD83E\uDEE8";           // 😩🫨
     }
 
     /** favorite → star filled; shown (selected) → highlighted row, eye open. */
@@ -204,14 +217,16 @@ public final class Widgets {
         Theme t = Theme.get();
         LinearLayout row = Ui.row(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(18), Ui.dp(4), Ui.dp(10), Ui.dp(2));
+        row.setPadding(Ui.dp(14), Ui.dp(4), Ui.dp(12), Ui.dp(2));
+        row.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = Ui.text(c, initialTitle == null ? "" : initialTitle, 19, Ui.SERIF, t.onSurface);
+        title.setPadding(Ui.dp(4), 0, 0, 0);
         row.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         if (titleOut != null && titleOut.length > 0) titleOut[0] = title;
         if (action != null) {
-            TextView a = Ui.text(c, action, 12, Ui.MEDIUM, t.onSurfaceVariant);
-            a.setPadding(Ui.dp(8), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-            a.setBackground(Ui.ripple(t.surface, 10));
+            TextView a = Ui.chip(c, action, 0);
+            a.setTextColor(t.primary);
+            a.setBackground(Ui.rippleOver(Ui.outlined(t.surface, 15, t.outline, 1f), 15));
             a.setClickable(true);
             a.setOnClickListener(l);
             row.addView(a);

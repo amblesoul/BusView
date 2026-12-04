@@ -473,7 +473,7 @@ public final class RouteDetailActivity extends Activity {
             double ulat = loc != null ? loc.getLatitude() : (watchStop != null ? watchStop.lat : 0), ulon = loc != null ? loc.getLongitude() : (watchStop != null ? watchStop.lon : 0);
             Arrivals.Info geo = watchStop != null ? Arrivals.evaluate(fwd, bwd, b, ulat, ulon) : null;
             String line = "At " + Loc.busAt(allStops(), b) + " · " + Math.round(b.speed) + " km/h";
-            if (b.capacity > 0) line += " · fill " + b.fillPct + "% (" + b.filling + "/" + b.capacity + ")";
+            if (b.capacity > 0) line += " · fill " + b.fillPct + "% " + Widgets.fillEmoji(b.fillPct);
             double off = route != null ? Model.distToRoute(route, b.lat, b.lon) : 0;
             String stale = Health.staleReason(b);
             if (stale != null) line += " · ⚠ might be offline (" + stale + ")";

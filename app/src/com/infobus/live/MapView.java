@@ -578,10 +578,10 @@ public class MapView extends View {
             attrText.setTextSize(sp(9));
             String a = getContext().getString(R.string.attribution);
             float w = attrText.measureText(a), h = sp(9) + Ui.dp(6);
-            float right = getWidth() - Ui.dp(6), top = topInset + Ui.dp(4);
-            tmp.set(right - w - Ui.dp(8), top, right, top + h);
+            float left = Ui.dp(8), bottom = getHeight() - bottomInset - Ui.dp(6);
+            tmp.set(left, bottom - h, left + w + Ui.dp(8), bottom);
             canvas.drawRoundRect(tmp, Ui.dp(3), Ui.dp(3), attrBg);
-            canvas.drawText(a, right - w - Ui.dp(4), top + sp(9) + Ui.dp(1), attrText);
+            canvas.drawText(a, left + Ui.dp(4), bottom - Ui.dp(5), attrText);
         }
     }
 

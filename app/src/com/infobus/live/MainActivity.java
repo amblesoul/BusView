@@ -127,45 +127,58 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         // ---------- pinned bar: title + city + info, then the tab buttons ----------
         pinned = new FrameLayout(this);
         LinearLayout bar = Ui.col(this);
-        bar.setBackground(Ui.rounded(Ui.withAlpha(t.surface, 0.94f), 0));
+        bar.setBackground(Ui.rounded(t.surface, 22));
+        bar.setElevation(Ui.dp(3));
+        bar.setClipToOutline(true);
         LinearLayout titleRow = Ui.row(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        titleRow.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(6), Ui.dp(2));
-        ImageView mark = new ImageView(this);
+        titleRow.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(8), Ui.dp(0));
+        final ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.logo);
-        LinearLayout.LayoutParams mk = new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30));
+        LinearLayout.LayoutParams mk = new LinearLayout.LayoutParams(Ui.dp(32), Ui.dp(32));
         mk.rightMargin = Ui.dp(8);
         titleRow.addView(mark, mk);
-        LinearLayout brand = Ui.col(this);
-        brand.addView(Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
-        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 9.5f, Ui.REGULAR, t.onSurfaceVariant);
-        brand.addView(tagline, new LinearLayout.LayoutParams(-2, -2));
-        titleRow.addView(brand, new LinearLayout.LayoutParams(-2, -2));
-        cityLabel = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        mark.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { eggTap(mark); }   // 7 fast taps → mini game
+        });
+        TextView title = Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        View settings = Ui.iconButton(this, R.drawable.ic_settings, t.onSurfaceVariant, t.surface, 12);
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { Dialogs.settings(MainActivity.this, new Runnable() { @Override public void run() { reloadForLanguage(); } }); }
+        });
+        titleRow.addView(settings, new LinearLayout.LayoutParams(Ui.dp(34), Ui.dp(32)));
+        View info = Ui.iconButton(this, R.drawable.ic_info, t.onSurfaceVariant, t.surface, 12);
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { Dialogs.about(MainActivity.this); }
+        });
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(34), Ui.dp(32));
+        ilp.rightMargin = Ui.dp(-4);
+        titleRow.addView(info, ilp);
+        bar.addView(titleRow);
+
+        LinearLayout line2 = Ui.row(this);
+        line2.setGravity(Gravity.CENTER_VERTICAL);
+        line2.setPadding(Ui.dp(14), Ui.dp(0), Ui.dp(14), Ui.dp(8));
+        cityLabel = Ui.text(this, "", 12, Ui.MEDIUM, t.onSurfaceVariant);
         cityLabel.setSingleLine(true);
         cityLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        cityLabel.setCompoundDrawablePadding(Ui.dp(2));
-        cityLabel.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_chevron, t.onSurfaceVariant, 12), null, null, null);
-        cityLabel.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        cityLabel.setCompoundDrawablePadding(Ui.dp(3));
+        cityLabel.setCompoundDrawablesRelative(null, null, Ui.scaledIcon(R.drawable.ic_chevron, t.onSurfaceVariant, 12), null);
+        cityLabel.setPadding(0, Ui.dp(4), Ui.dp(4), Ui.dp(4));
         cityLabel.setBackground(Ui.ripple(t.surface, 8));
         cityLabel.setClickable(true);
         cityLabel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { changeCity(); }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1f);
-        clp.leftMargin = Ui.dp(6);
-        titleRow.addView(cityLabel, clp);
-        View settings = Ui.iconButton(this, R.drawable.ic_settings, t.onSurfaceVariant, t.surface, 12);
-        settings.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { Dialogs.settings(MainActivity.this, new Runnable() { @Override public void run() { reloadForLanguage(); } }); }
-        });
-        titleRow.addView(settings, new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(34)));
-        View info = Ui.iconButton(this, R.drawable.ic_info, t.onSurfaceVariant, t.surface, 12);
-        info.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { Dialogs.about(MainActivity.this); }
-        });
-        titleRow.addView(info, new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(34)));
-        bar.addView(titleRow);
+        line2.addView(cityLabel, new LinearLayout.LayoutParams(-2, -2));
+        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 10, Ui.REGULAR, t.onSurfaceVariant);
+        tagline.setSingleLine(true);
+        tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        tlp.leftMargin = Ui.dp(10);
+        line2.addView(tagline, tlp);
+        bar.addView(line2);
 
         HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
         chipsScroll.setHorizontalScrollBarEnabled(false);
@@ -185,7 +198,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         }
         chipsScroll.addView(chipsRow);
         bar.addView(chipsScroll);
-        pinned.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        barLp.setMargins(Ui.dp(8), Ui.dp(6), Ui.dp(8), 0);
+        pinned.addView(bar, barLp);
 
         // ---------- sheet: handle + swipeable pages ----------
         LinearLayout sheet = Ui.col(this);
@@ -210,24 +225,24 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
         // floating map buttons on the right edge (overlay = always above the sheet, always touchable)
         final LinearLayout fab = Ui.col(this);
-        View zoomIn = Ui.iconButton(this, R.drawable.ic_plus, t.onSurface, t.surface, 14);
+        View zoomIn = Ui.iconButton(this, R.drawable.ic_plus, t.onSurface, t.surface, 13, 13);
         zoomIn.setElevation(Ui.dp(2));
         zoomIn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { map.zoomIn(); }
         });
-        View zoomOut = Ui.iconButton(this, R.drawable.ic_minus, t.onSurface, t.surface, 14);
+        View zoomOut = Ui.iconButton(this, R.drawable.ic_minus, t.onSurface, t.surface, 13, 13);
         zoomOut.setElevation(Ui.dp(2));
         zoomOut.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { map.zoomOut(); }
         });
-        View locate = Ui.iconButton(this, R.drawable.ic_locate, t.primary, t.surface, 14, 15);
+        View locate = Ui.iconButton(this, R.drawable.ic_locate, t.primary, t.surface, 13, 13);
         locate.setElevation(Ui.dp(2));
         locate.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { locateMe(); }
         });
         fab.addView(zoomIn);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
-        fp.topMargin = Ui.dp(6);
+        fp.topMargin = Ui.dp(2);
         fab.addView(zoomOut, fp);
         fab.addView(locate, fp);
         final FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
@@ -435,7 +450,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     private void renderBusCard(final int token, final Model.Bus bus, final Model.Route r, final List<Model.Station> st) {
         String at = Loc.busAt(st, bus);
         bcAt.setText((at.isEmpty() ? "" : "At " + at + " · ") + Math.round(bus.speed) + " km/h");
-        bcFill.setText(bus.capacity > 0 ? "Fill " + bus.fillPct + "% · " + bus.filling + " of " + bus.capacity + " seats" : "Fill not reported by this bus");
+        bcFill.setText(bus.capacity > 0 ? "Fill " + bus.fillPct + "% " + Widgets.fillEmoji(bus.fillPct) + " · " + bus.filling + " of " + bus.capacity + " seats" : "Fill not reported by this bus");
         double off = Model.distToRoute(r, bus.lat, bus.lon);
         String stale = Health.staleReason(bus);
         if (bus.offline) bcWarn.setText("This bus is offline — no GPS signal right now");
@@ -576,7 +591,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
                 App.state.allStations = null;
                 map.clearBuses();
                 map.setRoutes(null);
-                cityLabel.setText("· " + c.name);
+                updateCityLabel();
                 if (!mapCentered && c.located) { map.setCenter(c.lat, c.lon, 1L << c.zoom); mapCentered = true; }
                 Live.recompute();
                 Live.addListener(MainActivity.this);
@@ -622,6 +637,33 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         if (p >= 0 && p < screens.length) screens[p].onShow();
         applyLive();
         map.invalidate();
+    }
+
+    private void updateCityLabel() {
+        if (App.state.city == null) return;
+        String country = "";
+        for (Model.Country c : App.state.countries) if (c.id == App.store.countryId()) country = Translit.t(c.name);
+        cityLabel.setText((country.isEmpty() ? "" : country + " · ") + App.state.city.displayName());
+    }
+
+    /** 7 quick taps on the logo: a little buzz + shake each time, then the mini game opens. */
+    private int eggTaps;
+    private long eggLast;
+
+    private void eggTap(final View v) {
+        long now = System.currentTimeMillis();
+        if (now - eggLast > 2500) eggTaps = 0;
+        eggLast = now;
+        eggTaps++;
+        GameActivity.vibrate(this, 20);
+        v.animate().rotation(eggTaps % 2 == 0 ? 10 : -10).setDuration(70).withEndAction(new Runnable() {
+            @Override public void run() { v.animate().rotation(0).setDuration(90).start(); }
+        }).start();
+        if (eggTaps >= 7) {
+            eggTaps = 0;
+            startActivity(new Intent(this, GameActivity.class));
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        }
     }
 
     public void changeCity() {

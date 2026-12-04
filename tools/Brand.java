@@ -29,7 +29,7 @@ public class Brand {
         // adaptive icon: the artwork as the full-bleed background layer (108dp @xxxhdpi = 432px), transparent foreground
         File fdir = new File(res, "drawable-xxxhdpi");
         fdir.mkdirs();
-        ImageIO.write(scale(crop, 432), "png", new File(fdir, "ic_launcher_image.png"));
+        ImageIO.write(scale(src, 432), "png", new File(fdir, "ic_launcher_image.png"));   // full artwork: the launcher mask keeps the whole bus in view
         BufferedImage empty = new BufferedImage(432, 432, BufferedImage.TYPE_INT_ARGB);
         ImageIO.write(empty, "png", new File(fdir, "ic_launcher_foreground.png"));
         // in-app logo (header mark + About sheet)

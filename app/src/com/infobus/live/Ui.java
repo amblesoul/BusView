@@ -179,6 +179,12 @@ public final class Ui {
         v.setClipToOutline(true);
     }
 
+    /** Ripple layered over any content drawable (rounded mask of the same radius). */
+    public static Drawable rippleOver(Drawable content, float radiusDp) {
+        Theme t = Theme.get();
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(t == null ? Color.BLACK : t.onSurface, 0.16f)), content, rounded(Color.WHITE, radiusDp));
+    }
+
     /** Ripple-only background: invisible at rest, shows a tinted circle while pressed. */
     public static Drawable rippleOnly(float radiusDp) {
         Theme t = Theme.get();
@@ -188,13 +194,15 @@ public final class Ui {
 
     /** Circular ripple button (36dp touch target, 28dp visible, 18dp glyph). The whole button handles clicks. */
     public static FrameLayout iconButton(Context c, int iconRes, int tint, int bgColor, float radiusDp) {
-        return iconButton(c, iconRes, tint, bgColor, radiusDp, 18);
+        return iconButton(c, iconRes, tint, bgColor, radiusDp, 14);
     }
 
     public static FrameLayout iconButton(Context c, int iconRes, int tint, int bgColor, float radiusDp, float glyphDp) {
         FrameLayout fl = new FrameLayout(c);
+        int pad = dp(4);
+        fl.setPadding(pad, pad, pad, pad);            // 34dp touch target around a 26dp circle
         ImageView iv = icon(c, iconRes, tint, glyphDp);
-        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER);
+        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER);
         iv.setLayoutParams(ip);
         fl.addView(iv);
         fl.setBackground(ripple(bgColor, radiusDp));
@@ -213,10 +221,11 @@ public final class Ui {
     public static TextView chip(Context c, String text, int iconRes) {
         TextView t = text(c, text, 11, MEDIUM, Theme.get().onSurface);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(iconRes != 0 ? 8 : 11), dp(6), dp(11), dp(6));
+        t.setMinHeight(dp(30));
+        t.setPadding(dp(iconRes != 0 ? 10 : 12), dp(6), dp(12), dp(6));
         t.setCompoundDrawablePadding(dp(5));
         if (iconRes != 0) t.setCompoundDrawablesRelative(scaledIcon(iconRes, Theme.get().onSurface, 14), null, null, null);
-        t.setBackground(ripple(Theme.get().surface, 16));
+        t.setBackground(ripple(Theme.get().surface, 15));
         t.setClickable(true);
         t.setFocusable(true);
         return t;
@@ -226,7 +235,7 @@ public final class Ui {
         Theme t = Theme.get();
         int fg = selected ? t.onPrimary : t.onSurface;
         chip.setTextColor(fg);
-        chip.setBackground(ripple(selected ? t.primary : t.surface, 16));
+        chip.setBackground(ripple(selected ? t.primary : t.surface, 15));
         Drawable[] d = chip.getCompoundDrawablesRelative();
         if (d[0] != null) d[0].setTint(fg);
         chip.setSelected(selected);

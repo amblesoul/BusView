@@ -20,6 +20,7 @@ public final class Model {
 
     public static final class City {
         public int id; public String name = "", serviceURL = Api.BASE;
+        public String displayName() { return Translit.t(name); }
         public double lat, lon; public int zoom = 13; public String message = "";
         public boolean located;
 
