@@ -23,8 +23,9 @@ import java.net.URL;
 /** "Check for updates": reads latest.json from the project site; a background job notifies about new releases. */
 public final class Updates {
     /** Static site (Cloudflare Pages): latest.json + download page. */
-    public static final String LATEST_URL = "https://busview.pages.dev/latest.json";
-    public static final String PAGE_URL = "https://busview.pages.dev/";
+    public static final String LATEST_URL = "https://amblesoul.github.io/BusView/latest.json";
+    public static final String PAGE_URL = "https://amblesoul.github.io/BusView/";
+    public static final String ISSUES_URL = "https://github.com/amblesoul/BusView/issues";
     /** Fallback report endpoint; latest.json may override it with "reportUrl". */
     public static final String REPORT_URL = "https://busview-report.azaan.workers.dev/report";
 

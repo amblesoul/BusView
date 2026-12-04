@@ -365,14 +365,14 @@ public final class Dialogs {
                 final String payload = o.toString();
                 final Runnable doSend = new Runnable() {
                     @Override public void run() { Api.postJson(App.store.reportUrl(), payload, new Api.Cb() {
-                    @Override public void done(Object res, Exception err) {
-                        d.dismiss();
-                        if (err != null) { Ui.toast(a, "Couldn't send — check your connection and try again"); return; }
-                        String msg = "Thanks! Your report was filed.";
-                        try { org.json.JSONObject r = new org.json.JSONObject(String.valueOf(res)); if (r.optInt("number") > 0) msg = "Thanks! Filed as issue #" + r.optInt("number"); } catch (Exception ignore) {}
-                        Ui.toast(a, msg);
-                    }
-                }); }
+                        @Override public void done(Object res, Exception err) {
+                            if (err != null) { d.dismiss(); openPrefilledIssue(a, codes[picked[0]], text, contact.getText().toString().trim(), payload); return; }
+                            d.dismiss();
+                            String msg = "Thanks! Your report was filed.";
+                            try { org.json.JSONObject r = new org.json.JSONObject(String.valueOf(res)); if (r.optInt("number") > 0) msg = "Thanks! Filed as issue #" + r.optInt("number"); } catch (Exception ignore) {}
+                            Ui.toast(a, msg);
+                        }
+                    }); }
                 };
                 // the report endpoint comes from latest.json; fetch it first if we only have the built-in fallback
                 if (Updates.REPORT_URL.equals(App.store.reportUrl())) Updates.check(a, new Updates.Cb() {
@@ -380,6 +380,16 @@ public final class Dialogs {
                 }); else doSend.run();
             }
         });
+    }
+
+    /** Secure fallback: the report never carries a token — it opens a pre-filled issue on GitHub for the user to submit. */
+    private static void openPrefilledIssue(Activity a, String type, String text, String contact, String payload) {
+        String label = type.equals("bug") || type.equals("error") ? "bug" : "enhancement";
+        String body = text + "\n\n---\n<details><summary>Device info</summary>\n\n```\n" + payload + "\n```\n</details>" + (contact.isEmpty() ? "" : "\n\nContact: " + contact);
+        String url = Updates.ISSUES_URL + "/new?labels=" + label + "&title=" + Uri.encode("[" + type + "] " + text.replace("\n", " ").substring(0, Math.min(70, text.length())))
+                + "&body=" + Uri.encode(body);
+        Ui.toast(a, "Opening GitHub to finish your report…");
+        openUrl(a, url);
     }
 
     /** System list rows restyled to the app typography. */

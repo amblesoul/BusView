@@ -4,4 +4,4 @@ compatibility_date = "2025-01-01"
 
 [vars]
 # GitHub repository that receives bug reports and suggestions as issues
-GITHUB_REPO = "OWNER/BusView"
+GITHUB_REPO = "amblesoul/BusView"
