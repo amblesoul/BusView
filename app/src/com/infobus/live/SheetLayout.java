@@ -23,6 +23,7 @@ public final class SheetLayout extends FrameLayout {
     private View background, pinned, sheet, handle;
     private FrameLayout overlay;
     private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(34);
+    private final int gap = Ui.dp(8);   // floating card: gap to the screen edges like the top card
     private boolean candidate, dragging;
     private float downY;
     private int downTop, slop;
@@ -94,9 +95,9 @@ public final class SheetLayout extends FrameLayout {
     private void placeSheet() {
         if (sheet == null || getWidth() == 0) return;
         int top = getPaddingTop() + sheetTop;
-        int h = getHeight() - getPaddingBottom() - top;
-        sheet.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
-        sheet.layout(0, top, getWidth(), getHeight() - getPaddingBottom());
+        int h = getHeight() - getPaddingBottom() - top - gap;
+        sheet.measure(MeasureSpec.makeMeasureSpec(getWidth() - 2 * gap, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+        sheet.layout(gap, top, getWidth() - gap, getHeight() - getPaddingBottom() - gap);
         if (listener != null) listener.onSheet(top, h);
     }
 
@@ -109,10 +110,10 @@ public final class SheetLayout extends FrameLayout {
         pinned.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         minTop = pinned.getMeasuredHeight() + Ui.dp(6);
         peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(150), innerH * 42 / 100));
-        miniTop = Math.max(peekTop, innerH - Ui.dp(22));
+        miniTop = Math.max(peekTop, innerH - Ui.dp(22) - gap);
         if (sheetTop == 0) sheetTop = peekTop;
         sheetTop = Math.max(minTop, Math.min(miniTop, sheetTop));
-        sheet.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH - sheetTop, MeasureSpec.EXACTLY));
+        sheet.measure(MeasureSpec.makeMeasureSpec(w - 2 * gap, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH - sheetTop - gap, MeasureSpec.EXACTLY));
         overlay.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH, MeasureSpec.EXACTLY));
     }
 
@@ -120,7 +121,7 @@ public final class SheetLayout extends FrameLayout {
         if (background == null) return;
         background.layout(0, getPaddingTop(), getWidth(), getHeight() - getPaddingBottom());
         pinned.layout(0, getPaddingTop(), getWidth(), getPaddingTop() + pinned.getMeasuredHeight());
-        sheet.layout(0, getPaddingTop() + sheetTop, getWidth(), getHeight() - getPaddingBottom());
+        sheet.layout(gap, getPaddingTop() + sheetTop, getWidth() - gap, getHeight() - getPaddingBottom() - gap);
         overlay.layout(0, getPaddingTop(), getWidth(), getHeight() - getPaddingBottom());
         if (listener != null) listener.onSheet(getPaddingTop() + sheetTop, getHeight() - getPaddingBottom() - (getPaddingTop() + sheetTop));
     }

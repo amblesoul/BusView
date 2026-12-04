@@ -6,6 +6,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Path;
+import android.graphics.Paint;
+import android.graphics.Canvas;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
@@ -141,8 +144,30 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         mark.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { eggTap(mark); }   // 7 fast taps → mini game
         });
-        TextView title = Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface);
-        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout brand = Ui.col(this);
+        brand.addView(Ui.text(this, "BusView", 21, Ui.SERIF, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
+        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 9.5f, Ui.REGULAR, t.onSurfaceVariant);
+        tagline.setSingleLine(true);
+        tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        titleRow.addView(brand, tlp);
+
+        View spacer = new View(this);
+        titleRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        cityLabel = Ui.text(this, "", 11, Ui.MEDIUM, t.onSurfaceVariant);
+        cityLabel.setSingleLine(true);
+        cityLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cityLabel.setMaxWidth(Ui.dp(150));
+        cityLabel.setCompoundDrawablePadding(Ui.dp(2));
+        cityLabel.setCompoundDrawablesRelative(null, null, Ui.scaledIcon(R.drawable.ic_chevron, t.onSurfaceVariant, 11), null);
+        cityLabel.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(2), Ui.dp(6));
+        cityLabel.setBackground(Ui.ripple(t.surface, 8));
+        cityLabel.setClickable(true);
+        cityLabel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { changeCity(); }
+        });
+        titleRow.addView(cityLabel, new LinearLayout.LayoutParams(-2, Ui.dp(32)));
         View settings = Ui.iconButton(this, R.drawable.ic_settings, t.onSurfaceVariant, t.surface, 12);
         settings.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { Dialogs.settings(MainActivity.this, new Runnable() { @Override public void run() { reloadForLanguage(); } }); }
@@ -156,29 +181,6 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         ilp.rightMargin = Ui.dp(-4);
         titleRow.addView(info, ilp);
         bar.addView(titleRow);
-
-        LinearLayout line2 = Ui.row(this);
-        line2.setGravity(Gravity.CENTER_VERTICAL);
-        line2.setPadding(Ui.dp(14), Ui.dp(0), Ui.dp(14), Ui.dp(8));
-        cityLabel = Ui.text(this, "", 12, Ui.MEDIUM, t.onSurfaceVariant);
-        cityLabel.setSingleLine(true);
-        cityLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        cityLabel.setCompoundDrawablePadding(Ui.dp(3));
-        cityLabel.setCompoundDrawablesRelative(null, null, Ui.scaledIcon(R.drawable.ic_chevron, t.onSurfaceVariant, 12), null);
-        cityLabel.setPadding(0, Ui.dp(4), Ui.dp(4), Ui.dp(4));
-        cityLabel.setBackground(Ui.ripple(t.surface, 8));
-        cityLabel.setClickable(true);
-        cityLabel.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { changeCity(); }
-        });
-        line2.addView(cityLabel, new LinearLayout.LayoutParams(-2, -2));
-        TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 10, Ui.REGULAR, t.onSurfaceVariant);
-        tagline.setSingleLine(true);
-        tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
-        tlp.leftMargin = Ui.dp(10);
-        line2.addView(tagline, tlp);
-        bar.addView(line2);
 
         HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
         chipsScroll.setHorizontalScrollBarEnabled(false);
@@ -204,7 +206,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
         // ---------- sheet: handle + swipeable pages ----------
         LinearLayout sheet = Ui.col(this);
-        sheet.setBackground(Ui.rounded(t.surfaceContainer, 24));
+        sheet.setBackground(Ui.rounded(t.surfaceContainer, 22));
         sheet.setElevation(Ui.dp(6));
         sheet.setClipToOutline(true);
         LinearLayout handle = SheetLayout.handleZone(this);
@@ -656,13 +658,66 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         eggLast = now;
         eggTaps++;
         GameActivity.vibrate(this, 20);
-        v.animate().rotation(eggTaps % 2 == 0 ? 10 : -10).setDuration(70).withEndAction(new Runnable() {
-            @Override public void run() { v.animate().rotation(0).setDuration(90).start(); }
+        v.animate().rotation(eggTaps % 2 == 0 ? 10 : -10).scaleX(0.92f).scaleY(0.92f).setDuration(70).withEndAction(new Runnable() {
+            @Override public void run() { v.animate().rotation(0).scaleX(1f).scaleY(1f).setDuration(120).start(); }
         }).start();
+        starBurst(v);
         if (eggTaps >= 7) {
             eggTaps = 0;
             startActivity(new Intent(this, GameActivity.class));
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        }
+    }
+
+    /** Short star explosion from the logo (drawn in the overlay above everything). */
+    private void starBurst(View anchor) {
+        if (root == null || root.overlay() == null) return;
+        int[] a = new int[2], r = new int[2];
+        anchor.getLocationInWindow(a);
+        root.getLocationInWindow(r);
+        float cx = a[0] - r[0] + anchor.getWidth() / 2f, cy = a[1] - r[1] + anchor.getHeight() / 2f;
+        root.overlay().addView(new BurstView(this, cx, cy), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    static final class BurstView extends View {
+        private final float cx, cy;
+        private final float[] ang, spd, size;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path star = new Path();
+        private long t0;
+        private final int[] colors = {0xFFFFD166, 0xFFF4F1DE, 0xFFD4C4A8, 0xFFB8C0CC};
+
+        BurstView(android.content.Context c, float cx, float cy) {
+            super(c);
+            this.cx = cx; this.cy = cy;
+            int n = 14;
+            ang = new float[n]; spd = new float[n]; size = new float[n];
+            java.util.Random r = new java.util.Random();
+            for (int i = 0; i < n; i++) { ang[i] = (float) (r.nextFloat() * Math.PI * 2); spd[i] = Ui.dp(70 + r.nextFloat() * 70); size[i] = Ui.dp(5 + r.nextFloat() * 5); }
+            for (int i = 0; i < 10; i++) {
+                double an = -Math.PI / 2 + i * Math.PI / 5;
+                float rr = i % 2 == 0 ? 1f : 0.45f;
+                float x = (float) Math.cos(an) * rr, y = (float) Math.sin(an) * rr;
+                if (i == 0) star.moveTo(x, y); else star.lineTo(x, y);
+            }
+            star.close();
+            t0 = System.currentTimeMillis();
+            setAlpha(0.95f);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float t = (System.currentTimeMillis() - t0) / 450f;
+            if (t >= 1) { if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this); return; }
+            float ease = 1f - (1f - t) * (1f - t);
+            for (int i = 0; i < ang.length; i++) {
+                float x = cx + (float) Math.cos(ang[i]) * spd[i] * ease, y = cy + (float) Math.sin(ang[i]) * spd[i] * ease + Ui.dp(20) * t * t;
+                p.setColor(colors[i % colors.length]);
+                p.setAlpha((int) (255 * (1f - t)));
+                canvas.save(); canvas.translate(x, y); canvas.rotate(t * 300 + i * 40); canvas.scale(size[i] * (1f - t * 0.5f), size[i] * (1f - t * 0.5f));
+                canvas.drawPath(star, p);
+                canvas.restore();
+            }
+            postInvalidateOnAnimation();
         }
     }
 

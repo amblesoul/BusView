@@ -149,7 +149,7 @@ public final class RouteDetailActivity extends Activity {
         pinned.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         LinearLayout sheet = Ui.col(this);
-        sheet.setBackground(Ui.rounded(t.surfaceContainer, 24));
+        sheet.setBackground(Ui.rounded(t.surfaceContainer, 22));
         sheet.setElevation(Ui.dp(6));
         sheet.setClipToOutline(true);
         LinearLayout handle = SheetLayout.handleZone(this);

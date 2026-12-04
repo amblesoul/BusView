@@ -19,12 +19,13 @@ public class Brand {
         site.mkdirs();
         BufferedImage crop = src.getSubimage(CROP_X, CROP_Y, CROP, CROP);
 
+        BufferedImage wide = src.getSubimage(200, 220, 1200, 1200);   // whole bus with its text, less zoomed
         int[] dp = {48, 72, 96, 144, 192};
         String[] names = {"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
         for (int i = 0; i < dp.length; i++) {
             File dir = new File(res, "mipmap-" + names[i]);
             dir.mkdirs();
-            ImageIO.write(rounded(scale(crop, dp[i]), dp[i] * 0.24), "png", new File(dir, "ic_launcher.png"));
+            ImageIO.write(rounded(scale(wide, dp[i]), dp[i] * 0.24), "png", new File(dir, "ic_launcher.png"));
         }
         // adaptive icon: the artwork as the full-bleed background layer (108dp @xxxhdpi = 432px), transparent foreground
         File fdir = new File(res, "drawable-xxxhdpi");

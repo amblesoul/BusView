@@ -146,8 +146,16 @@ public final class Widgets {
 
         LinearLayout actions = Ui.row(c);
         actions.setGravity(Gravity.CENTER_VERTICAL);
+        actions.setBaselineAligned(false);
         k.eye = Ui.chip(c, "View on map", R.drawable.ic_eye_off);
         k.star = Ui.chip(c, "Add to favorites", R.drawable.ic_star_off);
+        for (TextView chip : new TextView[]{k.eye, k.star}) {
+            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            chip.setGravity(Gravity.CENTER);
+            chip.setIncludeFontPadding(false);
+            chip.setMinHeight(Ui.dp(30));
+            chip.setMaxLines(1);
+        }
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
         ap.topMargin = Ui.dp(8);
         actions.addView(k.eye, ap);
@@ -165,6 +173,8 @@ public final class Widgets {
         Theme t = Theme.get();
         chip.setText(on ? text[0] : text[1]);
         chip.setMinHeight(Ui.dp(30));
+        chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        chip.setIncludeFontPadding(false);
         chip.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(12), Ui.dp(6));
         int fg, bg, stroke = 0;
         float strokeW = 0;
