@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "0.9.2",
-  "notes": "Fixes the crash when opening the mini game; tagline under the logo; compact 'KZ · Kokshetau' beside the gear; the four tab chips fit in the card without scrolling; smaller bottom sheet so the map gets more room; ride names no longer overlap in the game picker.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.9.2/BusView-0.9.2.apk",
+  "versionCode": 13,
+  "versionName": "0.9.3",
+  "notes": "Easier mini game; tagline fully visible; broader sheet handle; search box stays above the keyboard; stop search shows one entry per place; trip planner shows buses at your stops and suggests nearby alternatives when there is no direct bus; 'Clear' removes all routes from the map at once; cleaner action buttons.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.9.3/BusView-0.9.3.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
