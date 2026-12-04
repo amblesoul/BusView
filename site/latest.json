@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "0.8.1",
-  "notes": "New BusView artwork: launcher icon, in-app header mark and About logo, website logo. Bug reports from Settings ▸ Feedback now file GitHub issues automatically.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.8.1/BusView-0.8.1.apk",
+  "versionCode": 10,
+  "versionName": "0.9.0",
+  "notes": "Country · city shown on top, compact map buttons, cleaner chips and 'All buses' button, crowd emoji for bus fill, top card consistent with the sheet, recent-apps icon shows the whole bus, and a hidden mini game — tap the logo 7 times fast.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.9.0/BusView-0.9.0.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
