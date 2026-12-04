@@ -366,12 +366,16 @@ public final class GameActivity extends Activity {
             float cy = h * 0.52f, slot = w / (CARS.length + 1f);
             for (int i = 0; i < CARS.length; i++) {
                 float cx = slot * (i + 1);
-                p.setColor(t.surface); c.drawRoundRect(cx - slot / 2 + Ui.dp(6), cy - Ui.dp(60), cx + slot / 2 - Ui.dp(6), cy + Ui.dp(56), Ui.dp(18), Ui.dp(18), p);
+                p.setColor(t.surface); c.drawRoundRect(cx - slot / 2 + Ui.dp(5), cy - Ui.dp(54), cx + slot / 2 - Ui.dp(5), cy + Ui.dp(58), Ui.dp(18), Ui.dp(18), p);
                 p.setColor(t.outline); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Ui.dp(1));
-                c.drawRoundRect(cx - slot / 2 + Ui.dp(6), cy - Ui.dp(60), cx + slot / 2 - Ui.dp(6), cy + Ui.dp(56), Ui.dp(18), Ui.dp(18), p);
+                c.drawRoundRect(cx - slot / 2 + Ui.dp(5), cy - Ui.dp(54), cx + slot / 2 - Ui.dp(5), cy + Ui.dp(58), Ui.dp(18), Ui.dp(18), p);
                 p.setStyle(Paint.Style.FILL);
-                c.save(); c.scale(0.85f, 0.85f, cx, cy); drawCar(c, cx, cy - Ui.dp(8), CARS[i], 0); c.restore();
-                p.setColor(t.onSurface); p.setTypeface(Ui.MEDIUM); p.setTextSize(sp(11)); c.drawText(CARS[i].name, cx, cy + Ui.dp(42), p);
+                c.save(); c.scale(1.15f, 1.15f, cx, cy); drawCar(c, cx, cy - Ui.dp(10), CARS[i], 0); c.restore();
+                p.setColor(t.onSurface); p.setTypeface(Ui.MEDIUM); p.setTextSize(sp(10)); p.setTextAlign(Paint.Align.CENTER);
+                String name = CARS[i].name;
+                int sp1 = name.indexOf(' ');
+                if (sp1 > 0) { c.drawText(name.substring(0, sp1), cx, cy + Ui.dp(34), p); c.drawText(name.substring(sp1 + 1), cx, cy + Ui.dp(47), p); }
+                else c.drawText(name, cx, cy + Ui.dp(40), p);
             }
             p.setColor(t.onSurfaceVariant); p.setTypeface(Ui.REGULAR); p.setTextSize(sp(13));
             c.drawText("tap a car to start", w / 2f, cy + Ui.dp(90), p);

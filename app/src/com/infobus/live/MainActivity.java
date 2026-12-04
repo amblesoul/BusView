@@ -149,16 +149,15 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         TextView tagline = Ui.text(this, "by Azaan · for friends & fellow students", 9.5f, Ui.REGULAR, t.onSurfaceVariant);
         tagline.setSingleLine(true);
         tagline.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        titleRow.addView(brand, tlp);
-
-        View spacer = new View(this);
-        titleRow.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        LinearLayout.LayoutParams tgp = new LinearLayout.LayoutParams(-2, -2);
+        tgp.topMargin = Ui.dp(1);
+        brand.addView(tagline, tgp);
+        titleRow.addView(brand, new LinearLayout.LayoutParams(0, -2, 1f));   // takes the remaining width; tagline ellipsizes
 
         cityLabel = Ui.text(this, "", 11, Ui.MEDIUM, t.onSurfaceVariant);
         cityLabel.setSingleLine(true);
         cityLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        cityLabel.setMaxWidth(Ui.dp(150));
+        cityLabel.setMaxWidth(Ui.dp(104));
         cityLabel.setCompoundDrawablePadding(Ui.dp(2));
         cityLabel.setCompoundDrawablesRelative(null, null, Ui.scaledIcon(R.drawable.ic_chevron, t.onSurfaceVariant, 11), null);
         cityLabel.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(2), Ui.dp(6));
@@ -177,29 +176,31 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         info.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { Dialogs.about(MainActivity.this); }
         });
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(34), Ui.dp(32));
-        ilp.rightMargin = Ui.dp(-4);
-        titleRow.addView(info, ilp);
+        titleRow.addView(info, new LinearLayout.LayoutParams(Ui.dp(34), Ui.dp(32)));
         bar.addView(titleRow);
 
-        HorizontalScrollView chipsScroll = new HorizontalScrollView(this);
-        chipsScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chipsRow = Ui.row(this);
-        chipsRow.setPadding(Ui.dp(10), Ui.dp(2), Ui.dp(10), Ui.dp(8));
+        chipsRow.setGravity(Gravity.CENTER_VERTICAL);
+        chipsRow.setPadding(Ui.dp(8), Ui.dp(0), Ui.dp(8), Ui.dp(8));
         chips = new TextView[CHIP_TITLES.length];
         for (int i = 0; i < CHIP_TITLES.length; i++) {
             final int idx = i;
             TextView chip = Ui.chip(this, CHIP_TITLES[i], CHIP_ICONS[i]);
+            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
+            chip.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setCompoundDrawablePadding(Ui.dp(4));
+            chip.setCompoundDrawablesRelative(Ui.scaledIcon(CHIP_ICONS[i], chip.getCurrentTextColor(), 12), null, null, null);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pager.setPage(idx, true); }
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-            cp.rightMargin = Ui.dp(6);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) cp.leftMargin = Ui.dp(4);
             chipsRow.addView(chip, cp);
             chips[i] = chip;
         }
-        chipsScroll.addView(chipsRow);
-        bar.addView(chipsScroll);
+        bar.addView(chipsRow);
         FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
         barLp.setMargins(Ui.dp(8), Ui.dp(6), Ui.dp(8), 0);
         pinned.addView(bar, barLp);
@@ -643,9 +644,20 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
     private void updateCityLabel() {
         if (App.state.city == null) return;
-        String country = "";
-        for (Model.Country c : App.state.countries) if (c.id == App.store.countryId()) country = Translit.t(c.name);
-        cityLabel.setText((country.isEmpty() ? "" : country + " · ") + App.state.city.displayName());
+        String code = "";
+        for (Model.Country c : App.state.countries) if (c.id == App.store.countryId()) code = c.code;
+        cityLabel.setText((code.isEmpty() ? "" : code + " · ") + App.state.city.displayName());   // many phones render flag emojis as a globe → use the ISO code
+    }
+
+    /** "KZ" → 🇰🇿 (regional indicators); unknown codes → 🌐. */
+    static String flag(String code) {
+        if (code == null || code.length() != 2) return "\uD83C\uDF10";
+        StringBuilder sb = new StringBuilder();
+        for (char ch : code.toUpperCase().toCharArray()) {
+            if (ch < 'A' || ch > 'Z') return "\uD83C\uDF10";
+            sb.append((char) (0x1F1E6 + (ch - 'A')));
+        }
+        return sb.toString();
     }
 
     /** 7 quick taps on the logo: a little buzz + shake each time, then the mini game opens. */
@@ -670,13 +682,17 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     }
 
     /** Short star explosion from the logo (drawn in the overlay above everything). */
+    private BurstView burst;
+
     private void starBurst(View anchor) {
         if (root == null || root.overlay() == null) return;
+        if (burst != null && burst.getParent() instanceof ViewGroup) ((ViewGroup) burst.getParent()).removeView(burst);
         int[] a = new int[2], r = new int[2];
         anchor.getLocationInWindow(a);
         root.getLocationInWindow(r);
         float cx = a[0] - r[0] + anchor.getWidth() / 2f, cy = a[1] - r[1] + anchor.getHeight() / 2f;
-        root.overlay().addView(new BurstView(this, cx, cy), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        burst = new BurstView(this, cx, cy);
+        root.overlay().addView(burst, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     static final class BurstView extends View {
@@ -707,7 +723,10 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
         @Override protected void onDraw(Canvas canvas) {
             float t = (System.currentTimeMillis() - t0) / 450f;
-            if (t >= 1) { if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this); return; }
+            if (t >= 1) {   // never remove a child while the parent is dispatching its draw pass
+                post(new Runnable() { @Override public void run() { if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(BurstView.this); } });
+                return;
+            }
             float ease = 1f - (1f - t) * (1f - t);
             for (int i = 0; i < ang.length; i++) {
                 float x = cx + (float) Math.cos(ang[i]) * spd[i] * ease, y = cy + (float) Math.sin(ang[i]) * spd[i] * ease + Ui.dp(20) * t * t;

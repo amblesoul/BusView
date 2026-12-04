@@ -109,7 +109,7 @@ public final class SheetLayout extends FrameLayout {
         background.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH, MeasureSpec.EXACTLY));
         pinned.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         minTop = pinned.getMeasuredHeight() + Ui.dp(6);
-        peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(150), innerH * 42 / 100));
+        peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(120), innerH * 30 / 100));
         miniTop = Math.max(peekTop, innerH - Ui.dp(22) - gap);
         if (sheetTop == 0) sheetTop = peekTop;
         sheetTop = Math.max(minTop, Math.min(miniTop, sheetTop));
