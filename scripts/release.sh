@@ -26,9 +26,11 @@ site.update({"versionCode": int(code), "versionName": name, "notes": notes,
              "publishedAt": datetime.date.today().isoformat()})
 json.dump(site, open(p, 'w'), indent=2, ensure_ascii=False)
 PY
-git add site/latest.json && git commit -q -m "Release v$NAME" && git push -q origin main
+B64=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+git add site/latest.json && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push -q origin main
 # public page repo (README + site + manifest)
-rm -rf dist/public && git clone -q "https://github.com/$OWNER/$PUBLIC.git" dist/public 2>/dev/null || { mkdir -p dist/public; (cd dist/public && git init -q -b main); }
+rm -rf dist/public && mkdir -p dist/public && git clone -q "https://github.com/$OWNER/$PUBLIC.git" dist/public/public 2>/dev/null || true
+[ -d dist/public/public/.git ] && mv dist/public/public/* dist/public/public/.git dist/public/ 2>/dev/null && rmdir dist/public/public || (cd dist/public && git init -q -b main)
 cp site/index.html dist/public/index.html && cp site/latest.json dist/public/latest.json
-(cd dist/public && git add -A && git commit -q -m "Release v$NAME" && git push -q "https://github.com/$OWNER/$PUBLIC.git" main)
+(cd dist/public && git add -A && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push -q "https://github.com/$OWNER/$PUBLIC.git" main)
 echo "Released v$NAME → https://github.com/$OWNER/$PUBLIC/releases/tag/v$NAME"

@@ -77,14 +77,16 @@ public final class TileCache {
                 Bitmap b = null;
                 try {
                     File file = new File(dir, k + ".png");
-                    if (file.exists()) b = decode(file.getPath());
+                    if (file.exists()) {
+                        b = decode(file.getPath());
+                        if (b != null && isPlaceholder(b)) { file.delete(); b = null; }   // never keep "Map data not yet available"
+                    }
                     if (b == null) {
-                        b = download(String.format(Locale.US, ESRI, v, z, y, x));
-                        if (b != null && b.getByteCount() > 0 && isPlaceholder(b)) b = null;   // "Map data not yet available"
-                        if (b == null) {   // Esri canvas lacks detail here beyond z16 → OpenStreetMap
-                            Bitmap osm = download(String.format(Locale.US, OSM, z, x, y));
-                            if (osm != null) b = osm;
-                        }
+                        boolean detailed = z >= 17;   // Esri canvas stops at z16 here → OpenStreetMap for the close zooms
+                        String url = detailed ? String.format(Locale.US, OSM, z, x, y) : String.format(Locale.US, ESRI, v, z, y, x);
+                        b = download(url);
+                        if (b != null && isPlaceholder(b)) b = null;
+                        if (b == null && !detailed) b = download(String.format(Locale.US, OSM, z, x, y));
                         if (b != null) {
                             file.getParentFile().mkdirs();
                             FileOutputStream out = new FileOutputStream(file);
@@ -104,19 +106,17 @@ public final class TileCache {
         });
     }
 
-    /** The Esri "Map data not yet available" tile is a flat placeholder: a handful of distinct colours, almost uniform. */
     private static boolean isPlaceholder(Bitmap b) {
-        int[] px = new int[256];
-        int step = Math.max(1, b.getWidth() / 16);
+        int w = b.getWidth(), h = b.getHeight();
+        if (w < 64 || h < 64) return false;
         java.util.HashSet<Integer> colors = new java.util.HashSet<>();
-        for (int y = 0; y < b.getHeight(); y += step) for (int x = 0; x < b.getWidth(); x += step) colors.add(b.getPixel(x, y));
-        return colors.size() <= 6 && b.getWidth() > 0 && uniformEdge(b);
-    }
-
-    private static boolean uniformEdge(Bitmap b) {
-        int c = b.getPixel(2, 2);
-        for (int x = 0; x < b.getWidth(); x += 8) if (b.getPixel(x, 2) != c || b.getPixel(x, b.getHeight() - 3) != c) return false;
-        return true;
+        for (int x = 0; x < w; x += 4) { colors.add(b.getPixel(x, 3)); colors.add(b.getPixel(x, h - 4)); }
+        for (int y = 0; y < h; y += 4) { colors.add(b.getPixel(3, y)); colors.add(b.getPixel(w - 4, y)); }
+        if (colors.size() > 3) return false;                     // borders with roads/labels = real tile
+        // borders uniform: now check the middle has the italic text (several distinct greys), unlike a plain area tile
+        java.util.HashSet<Integer> mid = new java.util.HashSet<>();
+        for (int y = h / 3; y < 2 * h / 3; y += 3) for (int x = w / 4; x < 3 * w / 4; x += 3) mid.add(b.getPixel(x, y));
+        return mid.size() > 4 && mid.size() < 60;
     }
 
     private static Bitmap decode(String path) {

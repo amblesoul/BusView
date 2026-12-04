@@ -43,6 +43,7 @@ public final class RouteDetailActivity extends Activity {
     private TextView title, sub, stopTitle, stopArrivals, busesTitle, dirToggle, useLocationBtn;
     private ImageView star;
     private LinearLayout busList, stopsList, stopCard;
+    private TextView stopRoutes, stopNear;
     private int tickCount;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
@@ -110,6 +111,7 @@ public final class RouteDetailActivity extends Activity {
         map.listener = new MapView.Listener() {
             @Override public void onTap(double lat, double lon) { map.selectedBusId = -1; map.invalidate(); }
             @Override public void onBusTap(Model.Bus bus) { selectBus(bus); }
+            @Override public void onStopTap(Model.Station stop) { selectStop(stop, false); }
         };
 
         pinned = new FrameLayout(this);
@@ -180,6 +182,11 @@ public final class RouteDetailActivity extends Activity {
         });
         LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-2, -2); up.topMargin = Ui.dp(4);
         stopCard.addView(useLocationBtn, up);
+        stopRoutes = Ui.text(this, "", 12, Ui.MEDIUM, t.primary);
+        stopNear = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams rp2 = new LinearLayout.LayoutParams(-2, -2); rp2.topMargin = Ui.dp(3);
+        stopCard.addView(stopRoutes, rp2);
+        stopCard.addView(stopNear, rp2);
         content.addView(stopCard, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView[] bt = new TextView[1];
@@ -307,6 +314,7 @@ public final class RouteDetailActivity extends Activity {
         map.setWalkTo(s.lat, s.lon);
         renderStops();
         loadPreds();
+        loadStopInfo(s);
         if (moveMap) map.animateTo(s.lat, s.lon, Math.max(map.getScale(), 1L << 16), 500);
     }
 
@@ -345,6 +353,25 @@ public final class RouteDetailActivity extends Activity {
         }
     }
 
+    private int stopInfoToken;
+
+    /** Routes serving this stop + live buses near it right now. */
+    private void loadStopInfo(final Model.Station s) {
+        final int token = ++stopInfoToken;
+        stopRoutes.setText("Routes here: …");
+        stopNear.setText("");
+        StopInfo.load(this, s, new StopInfo.Cb() {
+            @Override public void done(List<Model.Route> routes, List<Model.Pred> preds) {
+                if (token != stopInfoToken || watchStop == null || watchStop.id != s.id) return;
+                StringBuilder r = new StringBuilder();
+                for (Model.Route route : routes) { if (r.length() > 0) r.append(" · "); r.append(route.number); }
+                stopRoutes.setText(routes.isEmpty() ? "No routes listed for this stop" : "Routes here: " + r);
+                String near = StopInfo.nearNow(routes, s, 700);
+                stopNear.setText(near.isEmpty() ? "No live bus within 700 m right now" : "Near now: " + near);
+            }
+        });
+    }
+
     private void refreshLive() {
         Api.buses(cid, rid, new Api.Cb() {
             @Override public void done(Object res, Exception err) {
@@ -378,7 +405,21 @@ public final class RouteDetailActivity extends Activity {
             lbl.setText(watchStop.id == nearestId ? (d < 1500 ? "YOU ARE HERE" : "NEAREST STOP TO YOU") : "VIEWING");
         } else lbl.setText("YOUR STOP");
         stopTitle.setText(name);
-        if (predsHere.isEmpty()) { stopArrivals.setText(preds.isEmpty() ? "No arrivals predicted right now" : "Buses pass the opposite platform only"); return; }
+        if (predsHere.isEmpty()) {
+            // no prediction for this stop: fall back to geometry so the card never contradicts the list
+            Arrivals.Info best = null;
+            for (Model.Bus b : buses) {
+                if (Health.isStale(b)) continue;
+                Arrivals.Info i = Arrivals.evaluate(fwd, bwd, b, watchStop.lat, watchStop.lon);
+                if (!i.passed && (best == null || i.etaSec < best.etaSec)) best = i;
+            }
+            if (best != null) { stopArrivals.setText("Nearest live bus: " + best.stopsAway + (best.stopsAway == 1 ? " stop" : " stops") + " away · ~" + Widgets.mins(best.etaSec) + " (estimate)"); return; }
+            Model.Bus stale = null;
+            for (Model.Bus b : buses) if (Health.isStale(b)) { stale = b; break; }
+            if (stale != null) { stopArrivals.setText("The only live bus looks offline (" + Health.staleReason(stale) + ")"); return; }
+            stopArrivals.setText(buses.isEmpty() ? "No live buses on this route right now" : "All live buses have passed this stop");
+            return;
+        }
         StringBuilder sb = new StringBuilder();
         int n = Math.min(3, predsHere.size());
         for (int i = 0; i < n; i++) {
@@ -440,7 +481,8 @@ public final class RouteDetailActivity extends Activity {
             String label = null; int color = t.blue;
             Model.Pred p = null;
             for (Model.Pred x : preds) if (x.imei.equals(b.imei)) { p = x; break; }
-            if (p != null) { label = p.sec <= 60 ? "Arriving" : "In " + Widgets.mins(p.sec); color = t.green; }
+            if (stale != null) { label = "Offline?"; color = t.gray; }
+            else if (p != null) { label = p.sec <= 60 ? "Arriving" : "In " + Widgets.mins(p.sec); color = t.green; }
             else if (geo != null && !geo.passed) { label = geo.stopsAway == 0 ? "At your stop" : geo.stopsAway + (geo.stopsAway == 1 ? " stop" : " stops"); color = t.blue; }
             else { label = "Passed"; color = t.orange; }
             if (p == null && geo != null) {

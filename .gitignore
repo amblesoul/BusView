@@ -4,3 +4,4 @@ dist/
 *.keystore
 node_modules/
 .DS_Store
+tools/out/

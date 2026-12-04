@@ -29,7 +29,7 @@ public final class Widgets {
     public static final class Status {
         public String label = "", sub = "", stopName = "";
         public int color;
-        public int arriving = 0, passed = 0;
+        public int arriving = 0, passed = 0, offline = 0;
     }
 
     /** Live buses only (offline ones are hidden everywhere in the app). */
@@ -54,6 +54,7 @@ public final class Widgets {
         Model.Station yourStop = null;
         for (int i = 0; i < buses.size(); i++) {
             Model.Bus b = buses.get(i);
+            if (Health.isStale(b)) { s.offline++; continue; }   // off-route / silent for minutes = not arriving
             Arrivals.Info info = Arrivals.evaluate(fwd, bwd, b, userLat, userLon);
             if (info.passed) { s.passed++; continue; }
             s.arriving++;
@@ -65,9 +66,10 @@ public final class Widgets {
             if (eta < bestEta) { bestEta = eta; yourStop = info.yourStop; }
         }
         s.stopName = yourStop == null ? "" : yourStop.displayName();
-        String counts = s.arriving + " arriving" + (s.passed > 0 ? " · " + s.passed + " passed" : "");
+        String counts = s.arriving + " arriving" + (s.passed > 0 ? " · " + s.passed + " passed" : "") + (s.offline > 0 ? " · " + s.offline + (s.offline == 1 ? " bus looks offline" : " buses look offline") : "");
         if (buses.isEmpty()) { s.label = "No buses"; s.color = t.gray; s.sub = counts; }
         else if (s.arriving > 0) { s.label = "In ~" + mins(bestEta); s.color = t.green; s.sub = counts; }
+        else if (s.offline > 0 && s.passed == 0) { s.label = "Offline?"; s.color = t.gray; s.sub = counts; }
         else { s.label = "Passed"; s.color = t.orange; s.sub = counts; }
         return s;
     }
@@ -89,25 +91,26 @@ public final class Widgets {
         return a + " · " + b;
     }
 
-    /** Route row: number badge, title, subtitle, status pill, an eye (on the map?) and a star (favorite). Tap = open. */
+    /** Route row: badge + title/subtitle + status pill, and two labelled buttons: "View on map" and "Add to favorites". */
     public static final class Card {
         public LinearLayout view;
         public FrameLayout badge;
-        public ImageView busIcon, star, eye;
-        public TextView number, title, sub, pill;
+        public ImageView busIcon;
+        public TextView number, title, sub, pill, star, eye;
     }
 
     public static Card card(Context c) {
         Theme t = Theme.get();
         Card k = new Card();
-        LinearLayout card = Ui.row(c);
-        card.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout card = Ui.col(c);
         int p = Ui.dp(10);
         card.setPadding(p, p, p, p);
         card.setBackground(Ui.ripple(t.surface, 16, t.outline, 1f));
         card.setClipToOutline(true);
         k.view = card;
 
+        LinearLayout top = Ui.row(c);
+        top.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout badge = new FrameLayout(c);
         badge.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
         k.badge = badge;
@@ -124,7 +127,7 @@ public final class Widgets {
 
         LinearLayout col = Ui.col(c);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
-        cp.leftMargin = Ui.dp(12); cp.rightMargin = Ui.dp(4);
+        cp.leftMargin = Ui.dp(12); cp.rightMargin = Ui.dp(6);
         k.title = Ui.text(c, "", 14, Ui.MEDIUM, t.onSurface);
         k.title.setMaxLines(1);
         k.title.setEllipsize(TextUtils.TruncateAt.END);
@@ -135,33 +138,38 @@ public final class Widgets {
         sp.topMargin = Ui.dp(2);
         col.addView(k.title);
         col.addView(k.sub, sp);
-        card.addView(badge);
-        card.addView(col, cp);
-
-        LinearLayout right = Ui.col(c);
-        right.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         k.pill = Ui.pill(c, "", t.blue);
-        right.addView(k.pill, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout icons = Ui.row(c);
-        icons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        k.eye = iconButton(c, R.drawable.ic_eye_off, t.onSurfaceVariant);
-        k.star = iconButton(c, R.drawable.ic_star_off, t.onSurfaceVariant);
-        icons.addView(k.eye);
-        icons.addView(k.star);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
-        ip.topMargin = Ui.dp(2);
-        right.addView(icons, ip);
-        card.addView(right);
+        top.addView(badge);
+        top.addView(col, cp);
+        top.addView(k.pill);
+        card.addView(top);
+
+        LinearLayout actions = Ui.row(c);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        k.eye = Ui.chip(c, "View on map", R.drawable.ic_eye_off);
+        k.star = Ui.chip(c, "Add to favorites", R.drawable.ic_star_off);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
+        ap.topMargin = Ui.dp(8);
+        actions.addView(k.eye, ap);
+        LinearLayout.LayoutParams ap2 = new LinearLayout.LayoutParams(-2, -2);
+        ap2.topMargin = Ui.dp(8);
+        ap2.leftMargin = Ui.dp(6);
+        actions.addView(k.star, ap2);
+        LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(-2, -2);
+        arp.leftMargin = Ui.dp(42 + 12);
+        card.addView(actions, arp);
         return k;
     }
 
-    private static ImageView iconButton(Context c, int res, int tint) {
-        ImageView iv = Ui.icon(c, res, tint, 20);
-        iv.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(32), Ui.dp(32)));
-        iv.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
-        iv.setBackground(Ui.rippleOnly(16));   // no visible circle: the glyph itself carries the state colour
-        iv.setClickable(true);
-        return iv;
+    private static void styleChip(TextView chip, boolean on, boolean onCard, String[] text, int icon, int iconAlt) {
+        Theme t = Theme.get();
+        chip.setText(on ? text[0] : text[1]);
+        int fg, bg;
+        if (onCard) { bg = on ? t.onPrimary : Ui.withAlpha(t.onPrimary, 0.14f); fg = on ? t.primary : t.onPrimary; }
+        else { bg = on ? t.primary : t.surfaceVariant; fg = on ? t.onPrimary : t.onSurface; }
+        chip.setTextColor(fg);
+        chip.setBackground(Ui.ripple(bg, 16));
+        chip.setCompoundDrawablesRelative(Ui.scaledIcon(on ? icon : iconAlt, fg, 14), null, null, null);
     }
 
     /** favorite → star filled; shown (selected) → highlighted row, eye open. */
@@ -185,14 +193,9 @@ public final class Widgets {
             if (selected) { k.pill.setTextColor(t.onPrimary); k.pill.setBackground(Ui.rounded(Ui.withAlpha(t.onPrimary, 0.18f), 8)); }
             else Ui.setPill(k.pill, label, color);
         } else k.pill.setVisibility(View.GONE);
-        // star: filled + strong colour when favorited; eye: open when on the map, orange eye-off when a favorite is hidden
-        k.star.setImageResource(favorite ? R.drawable.ic_star : R.drawable.ic_star_off);
-        if (favorite) k.star.setImageTintList(android.content.res.ColorStateList.valueOf(selected ? t.onPrimary : t.primary));
-        else k.star.setImageTintList(android.content.res.ColorStateList.valueOf(t.onSurfaceVariant));
-        k.eye.setImageResource(shown ? R.drawable.ic_eye : R.drawable.ic_eye_off);
-        int eyeColor = shown ? (selected ? t.onPrimary : t.primary) : (favorite ? t.orange : Ui.withAlpha(t.onSurfaceVariant, 0.55f));
-        k.eye.setImageTintList(android.content.res.ColorStateList.valueOf(eyeColor));
-        k.eye.setAlpha(1f);
+        boolean onCard = selected;
+        styleChip(k.eye, shown, onCard, new String[]{"On the map", "View on map"}, R.drawable.ic_eye, R.drawable.ic_eye_off);
+        styleChip(k.star, favorite, onCard, new String[]{"Favorited", "Add to favorites"}, R.drawable.ic_star, R.drawable.ic_star_off);
         k.view.setContentDescription(r.title() + (favorite ? ", favorite" : "") + (shown ? ", on map" : ""));
     }
 

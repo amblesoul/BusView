@@ -31,7 +31,7 @@ import java.util.Set;
  * between GPS updates. Zoom buttons are available for devices with quirky multi-touch.
  */
 public class MapView extends View {
-    public interface Listener { void onTap(double lat, double lon); void onBusTap(Model.Bus bus); }
+    public interface Listener { void onTap(double lat, double lon); void onBusTap(Model.Bus bus); void onStopTap(Model.Station stop); }
     public interface TouchNotify { void onStart(); void onEnd(); }
 
     public static final double MAX_SCALE = 1L << 19;
@@ -78,6 +78,10 @@ public class MapView extends View {
     private boolean twoFingerTap;
 
     private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint parentPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    /** Inverted + dimmed: turns standard OpenStreetMap tiles into a dark map for the dark theme. */
+    private static final android.graphics.ColorMatrix DARK_OSM = new android.graphics.ColorMatrix(new float[]{
+            -0.82f, 0, 0, 0, 225, 0, -0.82f, 0, 0, 225, 0, 0, -0.82f, 0, 225, 0, 0, 0, 1, 0});
     private final Paint bgPaint = new Paint();
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint lineHalo = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -333,8 +337,19 @@ public class MapView extends View {
         if (hit != null && listener != null) { listener.onBusTap(hit); performClick(); return; }
         if (showStops) {
             for (Model.Station s : stops) {
-                if (Math.hypot(sx(s.lon) - x, sy(s.lat) - y) < Ui.dp(12)) { selectedStopId = s.id; invalidate(); performClick(); return; }
+                if (Math.hypot(sx(s.lon) - x, sy(s.lat) - y) < Ui.dp(14)) {
+                    if (listener != null) listener.onStopTap(s);
+                    performClick(); return;
+                }
             }
+        }
+        if (minorStops != null && scale >= minorStopsMinScale) {
+            Model.Station hitS = null; float bd = Ui.dp(14);
+            for (Model.Station s : minorStops) {
+                float d = (float) Math.hypot(sx(s.lon) - x, sy(s.lat) - y);
+                if (d < bd) { bd = d; hitS = s; }
+            }
+            if (hitS != null && listener != null) { listener.onStopTap(hitS); performClick(); return; }
         }
         selectedBusId = -1;
         if (listener != null) listener.onTap(toLat(y), toLon(x));
@@ -452,6 +467,7 @@ public class MapView extends View {
         canvas.drawRect(0, 0, getWidth(), getHeight(), bgPaint);
 
         int z = (int) clamp(Math.floor(Math.log(scale) / Math.log(2) + 1e-9), 0, 19);
+        tilePaint.setColorFilter(t.dark && z >= 17 ? new android.graphics.ColorMatrixColorFilter(DARK_OSM) : null);   // z≥17 tiles are OpenStreetMap
         double ts = 256 * scale / (1L << z);
         int n = 1 << z;
         double x0 = ((0 - getWidth() / 2.0) / (256 * scale) + cx) * n;
@@ -485,9 +501,9 @@ public class MapView extends View {
 
         // secondary stops (home map when zoomed in)
         if (minorStops != null && scale >= minorStopsMinScale) {
-            stopStroke.setStrokeWidth(1.2f * density);
-            stopStroke.setColor(t.outlineVariant);
-            float rr = Ui.dp(3);
+            stopStroke.setStrokeWidth(1.5f * density);
+            stopStroke.setColor(t.outline);
+            float rr = Ui.dp(4);
             for (Model.Station s : minorStops) {
                 float x = (float) sx(s.lon), y = (float) sy(s.lat);
                 if (x < -10 || y < -10 || x > getWidth() + 10 || y > getHeight() + 10) continue;
@@ -603,7 +619,7 @@ public class MapView extends View {
             int q = 256 / sub;
             src.set(fx * q, fy * q, (fx + 1) * q, (fy + 1) * q);
             tmp.set(left, top, left + (float) ts, top + (float) ts);
-            canvas.drawBitmap(b, src, tmp, tilePaint);
+            canvas.drawBitmap(b, src, tmp, parentPaint);
             return;
         }
     }

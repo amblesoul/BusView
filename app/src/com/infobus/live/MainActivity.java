@@ -45,6 +45,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     // bus card (shown when a bus marker is tapped)
     private FrameLayout busCard;
     private TextView bcTitle, bcAt, bcFill, bcEta, bcStatus, bcWarn, bcStops, bcHide;
+    private FrameLayout stopCard;
+    private TextView scTitle, scRoutes, scArrivals, scNear;
+    private int scToken;
     private Model.Bus selectedBus;
     private int bcToken;
 
@@ -115,8 +118,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         map = new MapView(this);
         map.minScale = 1 << 10;
         map.listener = new MapView.Listener() {
-            @Override public void onTap(double lat, double lon) { hideBusCard(); }
-            @Override public void onBusTap(Model.Bus bus) { showBus(bus); }
+            @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); }
+            @Override public void onBusTap(Model.Bus bus) { hideStopCard(); showBus(bus); }
+            @Override public void onStopTap(Model.Station stop) { hideBusCard(); showStop(stop); }
         };
 
         // ---------- pinned bar: title + city + info, then the tab buttons ----------
@@ -234,6 +238,10 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         root.overlay().addView(busCard);
         busCard.setVisibility(View.GONE);
 
+        stopCard = buildStopCard();
+        root.overlay().addView(stopCard);
+        stopCard.setVisibility(View.GONE);
+
         setContentView(root);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
@@ -308,12 +316,82 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     }
 
     private void positionBusCard(int sheetHeight) {
-        if (busCard == null) return;
-        ViewGroup.LayoutParams lp0 = busCard.getLayoutParams();
-        if (lp0 instanceof FrameLayout.LayoutParams) {
-            ((FrameLayout.LayoutParams) lp0).bottomMargin = sheetHeight + Ui.dp(8);
-            busCard.setLayoutParams(lp0);
+        for (View card : new View[]{busCard, stopCard}) {
+            if (card == null) continue;
+            ViewGroup.LayoutParams lp0 = card.getLayoutParams();
+            if (lp0 instanceof FrameLayout.LayoutParams) {
+                ((FrameLayout.LayoutParams) lp0).bottomMargin = sheetHeight + Ui.dp(8);
+                card.setLayoutParams(lp0);
+            }
         }
+    }
+
+    /** Card for a tapped stop: name, routes serving it, next arrivals, buses near it right now. */
+    private FrameLayout buildStopCard() {
+        Theme t = Theme.get();
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setBackground(Ui.rounded(t.surface, 16));
+        wrap.setElevation(Ui.dp(3));
+        wrap.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
+        LinearLayout card = Ui.col(this);
+        card.setPadding(0, 0, Ui.dp(24), 0);
+        scTitle = Ui.text(this, "", 15, Ui.SERIF, t.onSurface);
+        scRoutes = Ui.text(this, "", 12, Ui.MEDIUM, t.primary);
+        scArrivals = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        scNear = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, -2);
+        p1.topMargin = Ui.dp(3);
+        card.addView(scTitle);
+        card.addView(scRoutes, p1);
+        card.addView(scArrivals, p1);
+        card.addView(scNear, p1);
+        wrap.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View close = Ui.icon(this, R.drawable.ic_close, t.onSurfaceVariant, 16);
+        close.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        close.setBackground(Ui.ripple(t.surface, 12));
+        close.setClickable(true);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { hideStopCard(); }
+        });
+        wrap.addView(close, new FrameLayout.LayoutParams(Ui.dp(28), Ui.dp(28), Gravity.TOP | Gravity.END));
+        FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        wlp.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(10));
+        wrap.setLayoutParams(wlp);
+        return wrap;
+    }
+
+    private void showStop(final Model.Station stop) {
+        hideBusCard();
+        scTitle.setText(stop.displayName());
+        scRoutes.setText("Routes: …");
+        scArrivals.setText("Loading arrivals…");
+        scNear.setText("");
+        stopCard.setVisibility(View.VISIBLE);
+        final int token = ++scToken;
+        StopInfo.load(this, stop, new StopInfo.Cb() {
+            @Override public void done(List<Model.Route> routes, List<Model.Pred> preds) {
+                if (token != scToken) return;
+                StringBuilder r = new StringBuilder();
+                for (Model.Route route : routes) { if (r.length() > 0) r.append(" · "); r.append(route.number); }
+                scRoutes.setText(routes.isEmpty() ? "No routes listed for this stop" : "Routes here: " + r);
+                StringBuilder arr = new StringBuilder();
+                int n = Math.min(4, preds.size());
+                for (int i = 0; i < n; i++) {
+                    Model.Pred p = preds.get(i);
+                    Model.Route route = App.state.routeById.get(p.routeId);
+                    if (arr.length() > 0) arr.append("  ·  ");
+                    arr.append("bus ").append(route != null ? route.number : "?").append(p.sec <= 60 ? " — arriving now" : " — in " + Widgets.mins(p.sec));
+                }
+                scArrivals.setText(arr.length() == 0 ? "No arrivals predicted right now" : "Next: " + arr);
+                String near = StopInfo.nearNow(routes, stop, 700);
+                scNear.setText(near.isEmpty() ? "No live bus within 700 m right now" : "Near now: " + near);
+            }
+        });
+    }
+
+    private void hideStopCard() {
+        scToken++;
+        if (stopCard != null) stopCard.setVisibility(View.GONE);
     }
 
     private void showBus(Model.Bus bus) {
@@ -368,6 +446,12 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             bcStatus.setText("No location yet");
             return;
         }
+        if (stale != null) {
+            if (info_yourStop(fwd, bwd, bus, l) != null) bcEta.setText("Your stop: " + info_yourStop(fwd, bwd, bus, l).displayName());
+            bcStatus.setTextColor(t.gray);
+            bcStatus.setText("Treated as offline — not counted as arriving");
+            return;
+        }
         Arrivals.Info info = Arrivals.evaluate(fwd, bwd, bus, l.getLatitude(), l.getLongitude());
         if (info.yourStop != null) {
             bcEta.setText("Your stop: " + info.yourStop.displayName() + " · " + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), info.yourStop.lat, info.yourStop.lon)) + " away");
@@ -408,6 +492,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         if (p >= 0 && p < screens.length) screens[p].refresh();
         Model.Route r = App.state.routeById.get(rid);
         toast("Route " + (r != null ? r.number : "") + " hidden from the map");
+    }
+
+    private Model.Station info_yourStop(List<Model.Station> fwd, List<Model.Station> bwd, Model.Bus bus, android.location.Location l) {
+        Arrivals.Info i = Arrivals.evaluate(fwd, bwd, bus, l.getLatitude(), l.getLongitude());
+        return i.yourStop;
     }
 
     private void hideBusCard() {
