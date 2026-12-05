@@ -33,8 +33,12 @@ import java.util.List;
 
 /** Home: full-screen live map, compact bar with the tab buttons always on the map, and a peeking bottom sheet. */
 public final class MainActivity extends Activity implements Screen.Host, SwipePager.OnPage, Live.Listener {
-    private static final String[] CHIP_TITLES = {"Favorites", "Recent", "All Buses", "Trip"};
-    private static final int[] CHIP_ICONS = {R.drawable.ic_star, R.drawable.ic_clock, R.drawable.ic_bus, R.drawable.ic_route};
+    private static final String[] CHIP_TITLES = {"Favorites", "Recent", "All Buses", "Trip", "Friends"};
+    private static final int[] CHIP_ICONS = {R.drawable.ic_star, R.drawable.ic_clock, R.drawable.ic_bus, R.drawable.ic_route, R.drawable.ic_people};
+    public static MainActivity instance;
+    private FriendsScreen friendsScreen;
+    private LinearLayout shareBanner;
+    private TextView shareBannerText;
 
     private SheetLayout root;
     private MapView map;
@@ -74,7 +78,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        instance = this;
         Theme.init(this);
+        if (getIntent().hasExtra("apiUrl")) Config.setOverrideApi(getIntent().getStringExtra("apiUrl"));   // on-device relay test hook
         setupWindow();
         buildUi();
         setupCity();
@@ -114,6 +120,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     @Override protected void onDestroy() {
         timer.removeCallbacks(tick);
         Live.removeListener(this);
+        if (instance == this) instance = null;
         super.onDestroy();
     }
 
@@ -207,11 +214,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             final int idx = i;
             TextView chip = Ui.chip(this, CHIP_TITLES[i], CHIP_ICONS[i]);
             chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
-            chip.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+            chip.setPadding(Ui.dp(3), Ui.dp(6), Ui.dp(4), Ui.dp(6));
+            chip.setCompoundDrawablePadding(Ui.dp(3));
+            chip.setCompoundDrawablesRelative(Ui.scaledIcon(CHIP_ICONS[i], chip.getCurrentTextColor(), 12), null, null, null);
             chip.setSingleLine(true);
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            chip.setCompoundDrawablePadding(Ui.dp(4));
-            chip.setCompoundDrawablesRelative(Ui.scaledIcon(CHIP_ICONS[i], chip.getCurrentTextColor(), 12), null, null, null);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pager.setPage(idx, true); }
             });
@@ -233,7 +240,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         LinearLayout handle = SheetLayout.handleZone(this);
         sheet.addView(handle);
         pager = new SwipePager(this);
-        screens = new Screen[]{new FavoritesScreen(this), new RecentScreen(this), new RoutesScreen(this), new RouteMakerScreen(this)};
+        screens = new Screen[]{new FavoritesScreen(this), new RecentScreen(this), new RoutesScreen(this), new RouteMakerScreen(this), (friendsScreen = new FriendsScreen(this))};
         for (Screen s : screens) { s.setHost(this); pager.addView(s, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); }
         pager.setOnPage(this);
         sheet.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -284,6 +291,22 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         busCard = buildBusCard();
         root.overlay().addView(busCard);
         busCard.setVisibility(View.GONE);
+
+        shareBanner = Ui.row(this);
+        shareBanner.setGravity(Gravity.CENTER_VERTICAL);
+        shareBanner.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(10), Ui.dp(10));
+        shareBanner.setBackground(Ui.rounded(0xFF5F7A63, 16));
+        shareBanner.setElevation(Ui.dp(4));
+        shareBannerText = Ui.text(this, "", 12.5f, Ui.MEDIUM, 0xFFF4F1DE);
+        shareBanner.addView(shareBannerText, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView stopBtn = Ui.text(this, "Stop", 13, Ui.MEDIUM, 0xFF0D1B2A);
+        stopBtn.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(10), Ui.dp(8));
+        stopBtn.setBackground(Ui.rounded(0xFFF4F1DE, 12));
+        stopBtn.setClickable(true);
+        stopBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ShareService.stopSharing(MainActivity.this, true); refreshSharingBanner(); toast("Sharing paused until the app restarts"); } });
+        shareBanner.addView(stopBtn);
+        shareBanner.setVisibility(View.GONE);
+        root.overlay().addView(shareBanner, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         stopCard = buildStopCard();
         root.overlay().addView(stopCard);
@@ -361,6 +384,26 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         wlp.setMargins(Ui.dp(12), 0, Ui.dp(12), Ui.dp(10));
         wrap.setLayoutParams(wlp);
         return wrap;
+    }
+
+    /** Visible while the phone is sharing: "Sharing your location with N friends · Stop". */
+    public void refreshSharingBanner() {
+        if (shareBanner == null) return;
+        boolean on = ShareService.running();
+        shareBanner.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) {
+            int n = FriendsStore.get().friends().size();
+            String s = "Sharing your location with " + n + (n == 1 ? " friend" : " friends");
+            shareBannerText.setText(s);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) shareBanner.getLayoutParams();
+            lp.topMargin = pinned.getBottom() + Ui.dp(8);
+            lp.leftMargin = Ui.dp(8); lp.rightMargin = Ui.dp(8);
+            shareBanner.setLayoutParams(lp);
+        }
+    }
+
+    public void showFriendsOnMap() {
+        if (map != null) map.setFriends(FriendsStore.get().friends().all());
     }
 
     private void positionBusCard(int sheetHeight) {
@@ -828,6 +871,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         super.onRequestPermissionsResult(code, perms, results);
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         Loc.onPermissionResult(this, ok);
+        if (code == 20 || code == 21) { friendsScreen.onPermissionResult(ok, code); return; }
         if (ok) locateMe();
     }
 
@@ -838,6 +882,10 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         super.onResume();
         Live.addListener(this);
         applyLive();
+        showFriendsOnMap();
+        ShareService.sync(this);
+        refreshSharingBanner();
+        if (getIntent() != null && getIntent().getBooleanExtra("friends", false)) { pager.setPage(4, false); getIntent().removeExtra("friends"); }
         Loc.start(this, new Loc.Update() {
             @Override public void onLocation(double lat, double lon) { onUserLocation(lat, lon); }
         });

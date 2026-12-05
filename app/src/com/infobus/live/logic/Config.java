@@ -15,6 +15,7 @@ public final class Config {
     private Config() {}
 
     public static void reset() {
+        overrideApi = null;
         liveRefreshMs = 5000; staleMin = 5; offRouteMin = 5; stopDotsZoom = 15; pingMovingMs = 30000; pingStillMs = 120000; expireH = 24;
         friends = true; apiUrl = DEFAULT_API; reportUrl = DEFAULT_API + "/report";
     }
@@ -68,6 +69,9 @@ public final class Config {
     public static int pingStillMs() { return pingStillMs; }
     public static int expireH() { return expireH; }
     public static boolean friends() { return friends; }
-    public static String apiUrl() { return apiUrl; }
+    private static String overrideApi = null;
+    /** Test hook (on-device relay): when set, apiUrl() returns it regardless of what the manifest says. */
+    public static void setOverrideApi(String u) { overrideApi = u; }
+    public static String apiUrl() { return overrideApi != null ? overrideApi : apiUrl; }
     public static String reportUrl() { return reportUrl; }
 }

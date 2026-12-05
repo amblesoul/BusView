@@ -26,6 +26,11 @@ public final class ConfigTest {
         T.eq(Config.offRouteMin(), 9, "invalid json leaves the last good values");
         Config.reset();
         T.eq(Config.apiUrl(), "https://busview-report.amble-soul-1.workers.dev", "default api host");
+        Config.setOverrideApi("http://127.0.0.1:8787");
+        Config.apply("{\"config\":{\"reportUrl\":\"https://busview-report.amble-soul-1.workers.dev/report\"}}");
+        T.eq(Config.apiUrl(), "http://127.0.0.1:8787", "a test override survives a manifest re-apply");
+        Config.reset();
+        T.eq(Config.apiUrl(), "https://busview-report.amble-soul-1.workers.dev", "reset clears the override");
 
         Object o = MiniJson.parse("{\"a\":[1,2.5,\"x\",true,null,{\"b\":\"c\"}],\"n\":{\"m\":{\"k\":7}}}");
         T.check(o instanceof java.util.Map, "parse returns a map");
