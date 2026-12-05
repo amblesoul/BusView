@@ -1,8 +1,8 @@
 {
-  "versionCode": 21,
-  "versionName": "0.11.0",
-  "notes": "Friends: pair with a friend by a 6-digit code and see where they are right now on your map — did they get home? Your location is shared only while you want it, with a visible notification and a one-tap Stop; it's encrypted so the server never sees it. Also: crash reports now reach the developer automatically, and updates install with one tap.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.0/BusView-0.11.0.apk",
+  "versionCode": 22,
+  "versionName": "0.11.1",
+  "notes": "Security review: the Friends location-sharing feature is parked for now (it will return once it is cleared for distribution). Everything else stays: live buses, favorites, trip planner, arcade, crash reports and one-tap updates.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.1/BusView-0.11.1.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
