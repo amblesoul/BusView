@@ -40,6 +40,7 @@ public final class App extends Application {
         store.migrate();
         Theme.init(this);
         CrashReporter.install(this);
+        UpdateInstall.register(this);
         main.postDelayed(new Runnable() { @Override public void run() { CrashReporter.flush(App.this); } }, 3000);
     }
 }

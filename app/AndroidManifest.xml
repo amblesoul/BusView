@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".App"
@@ -39,6 +40,16 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />
 
+        <provider
+            android:name=".UpdateInstall$ApkProvider"
+            android:authorities="com.infobus.live.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <activity
+            android:name=".InstallActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Infobus" />
         <activity
             android:name=".ArcadeActivity"
             android:exported="false"

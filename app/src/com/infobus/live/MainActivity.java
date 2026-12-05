@@ -84,7 +84,20 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 11);
         }
         Updates.schedule(this);
-        Updates.check(this, new Updates.Cb() { @Override public void done(Updates.Release r, Exception err) { if (err == null && Updates.isNewer(MainActivity.this, r)) toast("BusView " + r.versionName + " is available — Settings ▸ Updates"); } });
+        Updates.check(this, new Updates.Cb() {
+            @Override public void done(final Updates.Release r, Exception err) {
+                if (err != null || !Updates.isNewer(MainActivity.this, r)) return;
+                try { Config.apply(new org.json.JSONObject().put("config", new org.json.JSONObject().put("reportUrl", r.reportUrl)).toString()); } catch (Exception ignore) {}
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle("BusView " + r.versionName + " is available")
+                        .setMessage(r.notes.isEmpty() ? "Update for the newest, bug-free experience." : r.notes)
+                        .setPositiveButton("Update now", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) { UpdateInstall.start(MainActivity.this, r.apkUrl, r.versionName); }
+                        })
+                        .setNegativeButton("Later", null)
+                        .show();
+            }
+        });
         handleIntent(getIntent());
     }
 
