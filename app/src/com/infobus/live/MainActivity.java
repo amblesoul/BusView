@@ -105,7 +105,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             }
         });
         handleIntent(getIntent());
-        if (Config.TEST_HOOKS && getIntent().getBooleanExtra("stopshare", false)) {   // test hook: same path as the notification's Stop action
+        if (Config.TEST_HOOKS && friendsScreen != null && getIntent().getBooleanExtra("stopshare", false)) {   // test hook: same path as the notification's Stop action
             root.postDelayed(new Runnable() { @Override public void run() { ShareService.stopSharing(MainActivity.this, true); refreshSharingBanner(); pager.setPage(4, false); } }, 1500);
         }
         if (Config.TEST_HOOKS && getIntent().getBooleanExtra("share", false)) {   // test hook: same path as the Friends switch (permissions must already be granted)
@@ -216,8 +216,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         LinearLayout chipsRow = Ui.row(this);
         chipsRow.setGravity(Gravity.CENTER_VERTICAL);
         chipsRow.setPadding(Ui.dp(8), Ui.dp(0), Ui.dp(8), Ui.dp(8));
-        chips = new TextView[CHIP_TITLES.length];
-        for (int i = 0; i < CHIP_TITLES.length; i++) {
+        final int pages = Config.friends() ? 5 : 4;   // Friends is parked until it is cleared for distribution
+        chips = new TextView[pages];
+        for (int i = 0; i < pages; i++) {
             final int idx = i;
             TextView chip = Ui.chip(this, CHIP_TITLES[i], CHIP_ICONS[i]);
             chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
@@ -247,7 +248,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         LinearLayout handle = SheetLayout.handleZone(this);
         sheet.addView(handle);
         pager = new SwipePager(this);
-        screens = new Screen[]{new FavoritesScreen(this), new RecentScreen(this), new RoutesScreen(this), new RouteMakerScreen(this), (friendsScreen = new FriendsScreen(this))};
+        screens = new Screen[pages];
+        screens[0] = new FavoritesScreen(this); screens[1] = new RecentScreen(this); screens[2] = new RoutesScreen(this); screens[3] = new RouteMakerScreen(this);
+        if (pages == 5) screens[4] = (friendsScreen = new FriendsScreen(this));
         for (Screen s : screens) { s.setHost(this); pager.addView(s, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); }
         pager.setOnPage(this);
         sheet.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -879,7 +882,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         super.onRequestPermissionsResult(code, perms, results);
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         Loc.onPermissionResult(this, ok);
-        if (code == 20 || code == 21) { friendsScreen.onPermissionResult(ok, code); return; }
+        if ((code == 20 || code == 21) && friendsScreen != null) { friendsScreen.onPermissionResult(ok, code); return; }
         if (ok) locateMe();
     }
 
@@ -890,10 +893,8 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         super.onResume();
         Live.addListener(this);
         applyLive();
-        showFriendsOnMap();
-        ShareService.sync(this);
-        refreshSharingBanner();
-        if (getIntent() != null && getIntent().getBooleanExtra("friends", false)) { pager.setPage(4, false); getIntent().removeExtra("friends"); }
+        if (Config.friends()) { showFriendsOnMap(); ShareService.sync(this); refreshSharingBanner(); }
+        if (Config.friends() && getIntent() != null && getIntent().getBooleanExtra("friends", false)) { pager.setPage(4, false); getIntent().removeExtra("friends"); }
         Loc.start(this, new Loc.Update() {
             @Override public void onLocation(double lat, double lon) { onUserLocation(lat, lon); }
         });

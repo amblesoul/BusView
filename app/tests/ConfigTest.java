@@ -15,7 +15,9 @@ public final class ConfigTest {
         Config.reset();
         Config.apply("{\"versionName\":\"1.0\"}");
         T.eq(Config.liveRefreshMs(), 5000, "missing config → defaults");
-        T.check(Config.friends(), "friends default on");
+        T.check(!Config.friends(), "friends default off while parked");
+        Config.apply("{\"config\":{\"friends\":true}}");
+        T.check(Config.friends(), "friends can be re-enabled from the manifest config");
         Config.apply("{\"config\":{\"liveRefreshMs\":\"x\",\"staleMin\":-3,\"offRouteMin\":9}}");
         T.eq(Config.liveRefreshMs(), 5000, "bad type keeps default");
         T.eq(Config.staleMin(), 5, "negative value keeps default");

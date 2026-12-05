@@ -9,7 +9,7 @@ import java.util.Map;
 public final class Config {
     public static final String DEFAULT_API = "https://busview-report.amble-soul-1.workers.dev";
     private static int liveRefreshMs = 5000, staleMin = 5, offRouteMin = 5, stopDotsZoom = 15, pingMovingMs = 30000, pingStillMs = 120000, expireH = 24;
-    private static boolean friends = true;
+    private static boolean friends = false;   // parked: enable from the manifest config once Friends is cleared for distribution
     private static String apiUrl = DEFAULT_API, reportUrl = DEFAULT_API + "/report", reportType = null;
 
     private Config() {}
@@ -17,7 +17,7 @@ public final class Config {
     public static void reset() {
         overrideApi = null;
         liveRefreshMs = 5000; staleMin = 5; offRouteMin = 5; stopDotsZoom = 15; pingMovingMs = 30000; pingStillMs = 120000; expireH = 24;
-        friends = true; apiUrl = DEFAULT_API; reportUrl = DEFAULT_API + "/report";
+        friends = false; apiUrl = DEFAULT_API; reportUrl = DEFAULT_API + "/report";
     }
 
     /** Applies a JSON document (the whole manifest or just its "config" object). Invalid input changes nothing. */
