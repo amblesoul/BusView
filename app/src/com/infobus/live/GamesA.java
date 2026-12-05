@@ -142,10 +142,10 @@ final class GamesA {
         final List<float[]> cacti = new ArrayList<>(); long lastCactus;
         public String title() { return "Dino Run"; }
         public String hint() { return "Tap to jump"; }
-        public void start(int w, int h, int d) { this.w = w; this.h = h; score = 0; y = 0; vy = 0; dead = false; cacti.clear(); lastCactus = 0; speed = dp(4 + d * 1.5f) / 2; base = h - dp(70); last = 0; }
+        public void start(int w, int h, int d) { this.w = w; this.h = h; score = 0; y = 0; vy = 0; dead = false; cacti.clear(); lastCactus = System.currentTimeMillis(); speed = dp(4 + d * 1.5f) / 2; base = h - dp(70); last = System.currentTimeMillis(); }
         public void step(long now) {
             if (dead) return;
-            int ticks = (int) ((now - last) / 16); last = now;
+            int ticks = Math.min(4, (int) ((now - last) / 16)); last = now;   // bounded: never spin millions of iterations on one frame
             for (int k = 0; k < ticks; k++) {
                 vy += 0.6f; y += vy;
                 if (y > 0) { y = 0; vy = 0; jumped = false; }

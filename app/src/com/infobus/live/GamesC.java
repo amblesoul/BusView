@@ -102,7 +102,7 @@ final class GamesC {
             List<Integer> cells = new ArrayList<>(); for (int i = 0; i < 81; i++) cells.add(i); Collections.shuffle(cells, rnd);
             for (int r = 0; r < 9; r++) for (int c = 0; c < 9; c++) { cur[r][c] = sol[r][c]; given[r][c] = true; }
             for (int i = 0; i < blanks; i++) { int k = cells.get(i); cur[k / 9][k % 9] = 0; given[k / 9][k % 9] = false; }
-            cell = Math.min((w - dp(16)) / 9, (h - dp(110)) / 9); ox = (w - cell * 9) / 2; padH = dp(60); padTop = h - padH - dp(10); oy = dp(36);
+            cell = Math.min((w - dp(16)) / 9, (h - dp(110)) / 9); ox = (w - cell * 9) / 2; padH = dp(60); padTop = h - padH - dp(10); oy = dp(36) + Math.max(0, (padTop - dp(36) - cell * 9) / 2);   // centre the grid between the header and the pad
         }
         boolean conflict(int r, int c) {
             int v = cur[r][c]; if (v == 0) return false;

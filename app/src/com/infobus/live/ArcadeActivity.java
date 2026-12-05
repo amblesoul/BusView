@@ -90,8 +90,9 @@ public final class ArcadeActivity extends Activity {
                 card.setBackground(Ui.ripple(t.surface, 18, t.outline, 1f));
                 card.setClipToOutline(true);
                 card.addView(Ui.text(this, ICONS[idx], 30, Ui.REGULAR, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
-                TextView name = Ui.text(this, NAMES[idx], 14, Ui.MEDIUM, t.onSurface);
+                TextView name = Ui.text(this, NAMES[idx], 13, Ui.MEDIUM, t.onSurface);
                 name.setGravity(Gravity.CENTER);
+                name.setSingleLine(true);
                 LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2); nlp.topMargin = Ui.dp(6);
                 card.addView(name, nlp);
                 TextView tap = Ui.text(this, "tap to play", 11, Ui.REGULAR, t.onSurfaceVariant);
@@ -105,10 +106,16 @@ public final class ArcadeActivity extends Activity {
                 if (k == 1) cp.leftMargin = Ui.dp(10);
                 row.addView(card, cp);
             }
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2); rp.bottomMargin = Ui.dp(10);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, -2); rp.bottomMargin = Ui.dp(10);
             col.addView(row, rp);
         }
         scroll.addView(col);
+        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                col.setPadding(Ui.dp(16), insets.getSystemWindowInsetTop() + Ui.dp(10), Ui.dp(16), insets.getSystemWindowInsetBottom() + Ui.dp(24));
+                return insets;
+            }
+        });
         setContentView(scroll);
     }
 
@@ -123,12 +130,20 @@ public final class ArcadeActivity extends Activity {
         final RectF restart = new RectF(), back = new RectF();
         long t0 = System.currentTimeMillis();
 
-        PlayView(Context c, MiniGame g, int d) { super(c); game = g; diff = d; setWillNotDraw(false); }
-
-        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            padTop = getPaddingTop(); areaTop = padTop + Ui.dp(64);
-            game.start(w, h - areaTop - getPaddingBottom(), diff);
+        PlayView(Context c, MiniGame g, int d) {
+            super(c); game = g; diff = d; setWillNotDraw(false);
+            setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                    if (getWidth() > 0) startGame();
+                    return insets;
+                }
+            });
         }
+
+        void startGame() { padTop = getPaddingTop(); areaTop = padTop + Ui.dp(64); game.start(getWidth(), getHeight() - areaTop - getPaddingBottom(), diff); }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) { startGame(); }
 
         @Override protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
@@ -136,11 +151,12 @@ public final class ArcadeActivity extends Activity {
             box(c, 0, 0, w, h, t.background, 0);
             // HUD
             box(c, 0, 0, w, areaTop, t.surface, 0);
-            bigText(c, game.title(), dp(18), padTop + dp(34), 22, t.onSurface);
-            text(c, DIFF[diff] + " · " + game.hint(), dp(18), padTop + dp(54), 11, t.onSurfaceVariant, false, Paint.Align.LEFT);
-            float bs = dp(36), top = padTop + dp(10);
+            text(c, game.title(), dp(18), padTop + dp(36), 22, t.onSurface, true, Paint.Align.LEFT);
+            text(c, DIFF[diff] + " · " + game.hint(), dp(18), padTop + dp(56), 11, t.onSurfaceVariant, false, Paint.Align.LEFT);
+            float bs = dp(36), top = padTop + dp(16);
             back.set(w - dp(14) - bs, top, w - dp(14), top + bs);
             restart.set(back.left - dp(8) - bs, top, back.left - dp(8), top + bs);
+            box(c, 0, areaTop - 1, w, areaTop, t.outlineVariant, 0);
             button(c, restart, "\u21BB", t.surfaceVariant, t.onSurface, 18);
             button(c, back, "\u2715", t.surfaceVariant, t.onSurface, 18);
             // game

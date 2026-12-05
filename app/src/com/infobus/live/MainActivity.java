@@ -257,12 +257,15 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         final FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         flp.rightMargin = Ui.dp(8);
         root.overlay().addView(fab, flp);
-        root.post(new Runnable() {
-            @Override public void run() {
-                flp.topMargin = pinned.getHeight() + Ui.dp(8);
-                fab.setLayoutParams(flp);
+        // follow the header card's real layout (it changes with insets, font scale and city line) instead of a one-off lookup
+        pinned.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or2, int ob) {
+                int top = v.getBottom() + Ui.dp(8);   // same coordinate space as the overlay
+                if (flp.topMargin != top) { flp.topMargin = top; fab.setLayoutParams(flp); }
             }
         });
+        flp.topMargin = Ui.dp(120);   // safe initial guess until the first layout
+        fab.setLayoutParams(flp);
 
         busCard = buildBusCard();
         root.overlay().addView(busCard);
