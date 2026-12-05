@@ -39,5 +39,7 @@ public final class App extends Application {
         store = new Store(this);
         store.migrate();
         Theme.init(this);
+        CrashReporter.install(this);
+        main.postDelayed(new Runnable() { @Override public void run() { CrashReporter.flush(App.this); } }, 3000);
     }
 }

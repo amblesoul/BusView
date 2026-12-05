@@ -535,7 +535,15 @@ public final class Dialogs {
         col.addView(label(a, "UPDATES", Ui.dp(14)));
         LinearLayout upRow = Ui.row(a);
         upRow.setGravity(Gravity.CENTER_VERTICAL);
-        upRow.addView(Ui.text(a, "BusView " + Updates.currentName(a) + " (" + Updates.currentCode(a) + ")", 13, Ui.MEDIUM, t.onSurface), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView version = Ui.text(a, "BusView " + Updates.currentName(a) + " (" + Updates.currentCode(a) + ")", 13, Ui.MEDIUM, t.onSurface);
+        version.setOnClickListener(new View.OnClickListener() {   // hidden test hook: 5 quick taps throw a crash so the reporter can be verified
+            @Override public void onClick(View v) {
+                int n = (version.getTag() instanceof Integer ? (Integer) version.getTag() : 0) + 1;
+                version.setTag(n);
+                if (n >= 5) throw new IllegalStateException("BusView test crash");
+            }
+        });
+        upRow.addView(version, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView check = Ui.chip(a, "Check for updates", R.drawable.ic_refresh);
         Ui.selectChip(check, false);
         upRow.addView(check);
