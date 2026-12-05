@@ -18,7 +18,7 @@
 - Live API host: `https://busview-report.amble-soul-1.workers.dev`; app derives `/f/*` base from `reportUrl` (strip `/report`), overridable by config `apiUrl`.
 - Worker changes deploy before the app release that depends on them.
 - No coordinate in plaintext ever leaves the phone; locations expire after 24 h; sharing is visible (ongoing notification) and stoppable at any time.
-- Tests: JVM logic tests via `sh app/tests/run.sh <TestName>`; worker tests via `node --test worker/test/`.
+- Tests: JVM logic tests via `sh app/tests/run.sh <TestName>`; worker tests via `node worker/test/worker.test.mjs` (NODE_OPTIONS breaks `node --test` here).
 
 ## Review Focus
 
