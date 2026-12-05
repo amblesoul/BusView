@@ -102,7 +102,9 @@ final class GamesC {
             List<Integer> cells = new ArrayList<>(); for (int i = 0; i < 81; i++) cells.add(i); Collections.shuffle(cells, rnd);
             for (int r = 0; r < 9; r++) for (int c = 0; c < 9; c++) { cur[r][c] = sol[r][c]; given[r][c] = true; }
             for (int i = 0; i < blanks; i++) { int k = cells.get(i); cur[k / 9][k % 9] = 0; given[k / 9][k % 9] = false; }
-            cell = Math.min((w - dp(16)) / 9, (h - dp(110) - top()) / 9); ox = (w - cell * 9) / 2; padH = dp(60); padTop = h - padH - dp(10); oy = dp(36) + top() + Math.max(0, (padTop - dp(36) - top() - cell * 9) / 2);   // centre the grid between the band and the pad
+            cell = Math.min((w - dp(12)) / 9, (h - dp(176) - top()) / 9); ox = (w - cell * 9) / 2;
+            padH = dp(150); padTop = h - padH - dp(10);
+            oy = dp(36) + top() + dp(4);   // grid sits right under the live-map band, pad at the bottom
         }
         boolean conflict(int r, int c) {
             int v = cur[r][c]; if (v == 0) return false;
@@ -141,7 +143,7 @@ final class GamesC {
                 if (sel == r * 9 + cc) box(c, l, tp, l + cell, tp + cell, alpha(t.primary, 0.15f), 0);
                 if (conflict(r, cc)) box(c, l, tp, l + cell, tp + cell, alpha(0xFFC44E52, 0.18f), 0);
                 int v = cur[r][cc];
-                if (v != 0) { p.setColor(conflict(r, cc) ? 0xFFC44E52 : given[r][cc] ? t.onSurface : (t.dark ? 0xFF9FB3C8 : 0xFF415A77)); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(given[r][cc] ? Ui.MEDIUM : Ui.REGULAR); p.setTextSize(cell * 0.55f); Paint.FontMetrics fm = p.getFontMetrics(); c.drawText(v + "", l + cell / 2f, tp + cell / 2f - (fm.ascent + fm.descent) / 2, p); }
+                if (v != 0) { p.setColor(conflict(r, cc) ? 0xFFC44E52 : given[r][cc] ? t.onSurface : (t.dark ? 0xFF9FB3C8 : 0xFF415A77)); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(given[r][cc] ? Ui.MEDIUM : Ui.REGULAR); p.setTextSize(cell * 0.64f); Paint.FontMetrics fm = p.getFontMetrics(); c.drawText(v + "", l + cell / 2f, tp + cell / 2f - (fm.ascent + fm.descent) / 2, p); }
             }
             p.setColor(t.outline); p.setStrokeWidth(1);
             for (int i = 1; i < 9; i++) { if (i % 3 == 0) continue; c.drawLine(ox + i * cell, oy, ox + i * cell, oy + cell * 9, p); c.drawLine(ox, oy + i * cell, ox + cell * 9, oy + i * cell, p); }
@@ -153,7 +155,7 @@ final class GamesC {
                 int num = k < 5 ? k + 1 : k - 4;
                 String label = k == 9 ? "⌫" : String.valueOf(k < 5 ? k * 2 + 1 : (k - 5) * 2 + 2);
                 r.set(k % 5 * kw + dp(3), padTop + (k / 5) * kh + dp(3), k % 5 * kw + kw - dp(3), padTop + (k / 5 + 1) * kh - dp(3));
-                button(c, r, label, t.surfaceVariant, t.onSurface, 18);
+                button(c, r, label, t.surfaceVariant, t.onSurface, 24);
             }
             text(c, "Mistakes " + mistakes, dp(18), dp(26), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
             if (won) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, "Solved!", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, result() + " · tap ↻ for a new puzzle", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }

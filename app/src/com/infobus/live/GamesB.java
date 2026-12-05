@@ -14,7 +14,7 @@ final class GamesB {
     /** 2048: swipe to slide and merge; reach the target tile. */
     static final class G2048 implements MiniGame {
         int[][] b = new int[4][4];
-        int w, h, cell, gap, ox, oy, score, target, best;
+        int w, h, cell, gap, ox, score, target, best; float oy;
         boolean won, dead;
         float tx, ty;
         public String title() { return "2048"; }
@@ -22,7 +22,9 @@ final class GamesB {
         public void start(int w, int h, int d) {
             this.w = w; this.h = h; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) b[r][c] = 0;
             score = 0; won = false; dead = false; target = d == 0 ? 256 : d == 1 ? 512 : 2048;
-            gap = dp(8); cell = (Math.min(w, h - dp(70) - top()) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2; oy = dp(60) + top();
+            gap = dp(8); cell = (Math.min(w, h - dp(70) - top()) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2;
+            float boardH = cell * 4 + gap * 3 + dp(16);
+            oy = dp(60) + top() + Math.max(0, (h - dp(60) - top() - boardH) / 2);   // centred below the band, no dead gap
             spawn(); spawn();
         }
         void spawn() {
@@ -164,10 +166,27 @@ final class GamesB {
         }
         void aiMove() {
             List<Integer> e = empties(); if (e.isEmpty()) return;
+            int win = findWinning('O'), block = findWinning('X');
             int mv;
-            if (diff == 0) mv = e.get(rnd.nextInt(e.size()));
-            else if (diff == 1) { mv = findWinning('O'); if (mv < 0) mv = findWinning('X'); if (mv < 0) mv = e.get(rnd.nextInt(e.size())); }
-            else { mv = -1; int best = 100; for (int i : e) { b[i] = 'O'; int v = minimax('X', 1); b[i] = ' '; if (v < best) { best = v; mv = i; } } }
+            if (diff == 0) {
+                // easy: takes an obvious win, blocks about half the time, otherwise wanders — beatable, not a punching bag
+                if (win >= 0) mv = win;
+                else if (block >= 0 && rnd.nextBoolean()) mv = block;
+                else mv = e.get(rnd.nextInt(e.size()));
+            } else if (diff == 1) {
+                // medium: always wins and blocks, prefers the centre
+                if (win >= 0) mv = win;
+                else if (block >= 0) mv = block;
+                else if (e.contains(4)) mv = 4;
+                else mv = e.get(rnd.nextInt(e.size()));
+            } else {
+                // hard: perfect play with a 1-in-5 lapse, so a sharp player can still win
+                if (rnd.nextInt(100) < 20) mv = e.get(rnd.nextInt(e.size()));
+                else {
+                    mv = -1; int best = 100;
+                    for (int i : e) { b[i] = 'O'; int v = minimax('X', 1); b[i] = ' '; if (v < best) { best = v; mv = i; } }
+                }
+            }
             b[mv] = 'O'; result = winner();
         }
         public boolean touch(MotionEvent e) {
@@ -191,7 +210,7 @@ final class GamesB {
                 if (b[i] == 'X') { p.setColor(0xFFB07D4B); c.drawLine(cx - r, cy - r, cx + r, cy + r, p); c.drawLine(cx + r, cy - r, cx - r, cy + r, p); }
                 if (b[i] == 'O') { p.setColor(0xFF415A77); p.setStyle(Paint.Style.STROKE); c.drawCircle(cx, cy, r, p); p.setStyle(Paint.Style.FILL); }
             }
-            text(c, over() ? result() + " · tap to play again" : (diff == 0 ? "Easy" : diff == 1 ? "Medium" : "Unbeatable") + " · your move", dp(18), dp(28), 14, t.onSurfaceVariant, false, Paint.Align.LEFT);
+            text(c, over() ? result() + " · tap to play again" : "your move", dp(18), dp(28), 14, t.onSurfaceVariant, false, Paint.Align.LEFT);
         }
     }
 
