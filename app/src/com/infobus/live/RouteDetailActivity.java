@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
+import com.infobus.live.logic.Arrivals;
 import com.infobus.live.logic.Config;
 import android.os.Handler;
 import android.os.Looper;
@@ -99,8 +100,10 @@ public final class RouteDetailActivity extends Activity {
     private int nearestIdIn(List<Model.Station> dir) {
         android.location.Location l = Loc.last(this);
         if (l == null || dir.isEmpty()) return -1;
-        int i = Arrivals.nearestIndex(dir, l.getLatitude(), l.getLongitude());
-        return i < 0 ? -1 : dir.get(i).id;
+        if (dir.isEmpty()) return -1;
+        int best = 0; double bd = Double.MAX_VALUE;
+        for (int k = 0; k < dir.size(); k++) { double d = Model.dist(l.getLatitude(), l.getLongitude(), dir.get(k).lat, dir.get(k).lon); if (d < bd) { bd = d; best = k; } }
+        return dir.get(best).id;
     }
 
     private void buildUi() {
@@ -409,10 +412,11 @@ public final class RouteDetailActivity extends Activity {
         if (predsHere.isEmpty()) {
             // no prediction for this stop: fall back to geometry so the card never contradicts the list
             Arrivals.Info best = null;
+            List<Arrivals.Stop> fwdG = Geo.stops(fwd), bwdG = Geo.stops(bwd);   // fwd/bwd (fields) are the two Model.Station lists
             for (Model.Bus b : buses) {
                 if (Health.isStale(b)) continue;
-                Arrivals.Info i = Arrivals.evaluate(fwd, bwd, b, watchStop.lat, watchStop.lon);
-                if (!i.passed && (best == null || i.etaSec < best.etaSec)) best = i;
+                Arrivals.Info i = Arrivals.evaluate(fwdG, bwdG, Geo.bus(b), watchStop.lat, watchStop.lon, null);
+                if (!i.passed && !i.uncertain && (best == null || i.etaSec < best.etaSec)) best = i;
             }
             if (best != null) { stopArrivals.setText("Nearest live bus: " + best.stopsAway + (best.stopsAway == 1 ? " stop" : " stops") + " away · ~" + Widgets.mins(best.etaSec) + " (estimate)"); return; }
             Model.Bus stale = null;
@@ -472,7 +476,9 @@ public final class RouteDetailActivity extends Activity {
             col.addView(Ui.text(this, b.name, 14, Ui.MEDIUM, t.onSurface));
             android.location.Location loc = Loc.last(this);
             double ulat = loc != null ? loc.getLatitude() : (watchStop != null ? watchStop.lat : 0), ulon = loc != null ? loc.getLongitude() : (watchStop != null ? watchStop.lon : 0);
-            Arrivals.Info geo = watchStop != null ? Arrivals.evaluate(fwd, bwd, b, ulat, ulon) : null;
+            Boolean hint = null;
+            for (Model.Pred x : preds) if (x.imei.equals(b.imei)) { hint = x.reverse; break; }   // the server knows this bus's direction
+            Arrivals.Info geo = watchStop != null ? Arrivals.evaluate(Geo.stops(fwd), Geo.stops(bwd), Geo.bus(b), ulat, ulon, hint) : null;
             String line = "At " + Loc.busAt(allStops(), b) + " · " + Math.round(b.speed) + " km/h";
             if (b.capacity > 0) line += " · fill " + b.fillPct + "% " + Widgets.fillEmoji(b.fillPct);
             double off = route != null ? Model.distToRoute(route, b.lat, b.lon) : 0;

@@ -23,13 +23,13 @@ public final class SheetLayout extends FrameLayout {
 
     private View background, pinned, sheet, handle;
     private FrameLayout overlay;
-    private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(60);   // wide grab band: handle + the row under it
+    private int sheetTop, minTop, peekTop, halfTop, miniTop, handleZone = Ui.dp(60);   // wide grab band: handle + the row under it
     private static final int EXPANDED = 0, PEEK = 1, MINI = 2;
     private int state = PEEK;
     private int lastInnerH;
     private boolean downInSheet;
     private final Rect hitRect = new Rect();
-    private static final int HANDLE_DP = 28;
+    private static final int HANDLE_DP = 40;   // thick, easy to catch: the collapsed sheet is just this bar
     private final int gap = Ui.dp(8);   // floating card: gap to the screen edges like the top card
     private boolean candidate, dragging;
     private float downY, downX;
@@ -125,8 +125,9 @@ public final class SheetLayout extends FrameLayout {
         background.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH, MeasureSpec.EXACTLY));
         pinned.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         minTop = pinned.getMeasuredHeight() + Ui.dp(6);
-        peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(190), innerH * 36 / 100));   // about two cards visible
-        miniTop = Math.max(peekTop, innerH - HANDLE_DP - gap);   // collapsed = the handle alone, nothing sliced off
+        peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(220), innerH * 44 / 100));   // normal: just under half the screen
+        halfTop = minTop + (peekTop - minTop) / 2;                                      // half of the normal size
+        miniTop = Math.max(peekTop, innerH - HANDLE_DP - gap);                            // mini: the handle alone, nothing sliced off
         if (sheetTop == 0) sheetTop = peekTop;
         keepState(innerH);
         sheetTop = Math.max(minTop, Math.min(miniTop, sheetTop));

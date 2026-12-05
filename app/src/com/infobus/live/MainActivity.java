@@ -12,6 +12,7 @@ import android.graphics.Canvas;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
+import com.infobus.live.logic.Arrivals;
 import com.infobus.live.logic.Config;
 import android.os.Handler;
 import android.os.Looper;
@@ -494,8 +495,10 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
                 : off > 80 ? "Looks off its route (" + Math.round(off / 10.0) * 10 + " m from the line) — it may go offline" : "";
         bcWarn.setText(warning);
         bcWarn.setVisibility(warning.isEmpty() ? View.GONE : View.VISIBLE);   // never an orphan ⚠ on an empty line
-        List<Model.Station> fwd = new ArrayList<>(), bwd = new ArrayList<>();
-        for (Model.Station x : st) (x.forward ? fwd : bwd).add(x);
+        List<Model.Station> fwdM = new ArrayList<Model.Station>(), bwdM = new ArrayList<Model.Station>();
+        for (Model.Station x : st) (x.forward ? fwdM : bwdM).add(x);
+        final List<Arrivals.Stop> fwd = Geo.stops(fwdM), bwd = Geo.stops(bwdM);
+        final Arrivals.Bus busG = Geo.bus(bus);
         android.location.Location l = Loc.last(this);
         Theme t = Theme.get();
         if (l == null) {
@@ -505,37 +508,51 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             return;
         }
         if (stale != null) {
-            if (info_yourStop(fwd, bwd, bus, l) != null) bcEta.setText("Your stop: " + info_yourStop(fwd, bwd, bus, l).displayName());
+            Arrivals.Info g0 = Arrivals.evaluate(fwd, bwd, busG, l.getLatitude(), l.getLongitude(), null);
+            if (g0.yourStop != null) bcEta.setText("Your stop: " + g0.yourStop.name + " · " + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), g0.yourStop.lat, g0.yourStop.lon)) + " away");
             bcStatus.setTextColor(t.gray);
             bcStatus.setText("Treated as offline — not counted as arriving");
             return;
         }
-        Arrivals.Info info = Arrivals.evaluate(fwd, bwd, bus, l.getLatitude(), l.getLongitude());
+        Arrivals.Info info = Arrivals.evaluate(fwd, bwd, busG, l.getLatitude(), l.getLongitude(), null);   // refined with the server's reverse flag below
         if (info.yourStop != null) {
-            bcEta.setText("Your stop: " + info.yourStop.displayName() + " · " + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), info.yourStop.lat, info.yourStop.lon)) + " away");
+            bcEta.setText("Your stop: " + info.yourStop.name + " · " + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), info.yourStop.lat, info.yourStop.lon)) + " away");
         } else bcEta.setText("");
-        if (info.passed) {
+        String distYou = info.yourStop == null ? "" : " (" + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), info.yourStop.lat, info.yourStop.lon)) + " away)";
+        if (info.uncertain) {
+            bcStatus.setTextColor(t.gray);
+            bcStatus.setText("Heading unclear right now · ≈ " + Math.abs(info.stopsAway) + (info.stopsAway == 1 ? " stop" : " stops") + " to " + (info.yourStop == null ? "your stop" : info.yourStop.name));
+        } else if (info.passed) {
             bcStatus.setTextColor(t.orange);
-            bcStatus.setText(info.stopsAway == 0 ? "At your stop now" : "Already passed your stop");
-            return;
+            bcStatus.setText(info.stopsAway == 0 ? "At the stop nearest you" + distYou : "Already passed your stop");
+        } else {
+            bcStatus.setTextColor(t.green);
+            bcStatus.setText("Arriving in ~" + Widgets.mins(info.etaSec) + " · " + info.stopsAway + (info.stopsAway == 1 ? " stop away" : " stops away") + distYou);
         }
-        bcStatus.setTextColor(t.green);
-        bcStatus.setText("Arriving in ~" + Widgets.mins(info.etaSec) + " · " + info.stopsAway + (info.stopsAway == 1 ? " stop away" : " stops away"));
-        // sharpen with the prediction API when it has this bus
+        // sharpen with the prediction API when it has this bus: its "reverse" flag tells the travel direction for certain
         if (App.state.city != null && info.yourStop != null) {
-            Api.prediction(App.state.city.id, info.yourStop.id, new Api.Cb() {
+            final Arrivals.Stop yourStop0 = info.yourStop;
+            Api.prediction(App.state.city.id, stopIdOf(st, yourStop0), new Api.Cb() {
                 @Override public void done(Object res, Exception err) {
-                    if (token != bcToken || selectedBus == null || selectedBus.id != bus.id) return;
-                    if (res == null) return;
+                    if (token != bcToken || selectedBus == null || selectedBus.id != bus.id || res == null) return;
                     for (Model.Pred p : Model.preds(res)) {
                         if (p.routeId == bus.routeId && p.imei.equals(bus.imei)) {
-                            bcStatus.setText("Arriving in " + Widgets.mins(p.sec) + " · " + "predicted");
+                            Arrivals.Info info2 = Arrivals.evaluate(fwd, bwd, busG, l.getLatitude(), l.getLongitude(), p.reverse);
+                            bcStatus.setTextColor(info2.passed ? t.orange : t.green);
+                            String d2 = info2.yourStop == null ? "" : " (" + Loc.meters(Model.dist(l.getLatitude(), l.getLongitude(), info2.yourStop.lat, info2.yourStop.lon)) + " away)";
+                            if (info2.passed) bcStatus.setText(info2.stopsAway == 0 ? "At the stop nearest you" + d2 : "Already passed your stop");
+                            else bcStatus.setText("Arriving in " + Widgets.mins(p.sec) + " · " + info2.stopsAway + (info2.stopsAway == 1 ? " stop away" : " stops away") + d2);
                             break;
                         }
                     }
                 }
             });
         }
+    }
+
+    private static int stopIdOf(List<Model.Station> st, Arrivals.Stop s) {
+        for (Model.Station m : st) if (String.valueOf(m.id).equals(s.id)) return m.id;
+        try { return Integer.parseInt(s.id); } catch (Exception e) { return -1; }
     }
 
     /** Hide the route from the map (deselect); it stays in favorites. */
@@ -550,11 +567,6 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         if (p >= 0 && p < screens.length) screens[p].refresh();
         Model.Route r = App.state.routeById.get(rid);
         toast("Route " + (r != null ? r.number : "") + " hidden from the map");
-    }
-
-    private Model.Station info_yourStop(List<Model.Station> fwd, List<Model.Station> bwd, Model.Bus bus, android.location.Location l) {
-        Arrivals.Info i = Arrivals.evaluate(fwd, bwd, bus, l.getLatitude(), l.getLongitude());
-        return i.yourStop;
     }
 
     private void hideBusCard() {

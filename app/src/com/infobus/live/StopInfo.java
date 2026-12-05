@@ -1,6 +1,7 @@
 package com.infobus.live;
 
 import android.content.Context;
+import com.infobus.live.logic.Arrivals;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,7 +58,7 @@ final class StopInfo {
             for (Model.Bus b : Live.busesFor(r.id)) {
                 double d = Model.dist(b.lat, b.lon, st.lat, st.lon);
                 if (d > radiusM) continue;
-                Arrivals.Info info = Arrivals.evaluate(fwd, bwd, b, st.lat, st.lon);
+                Arrivals.Info info = Arrivals.evaluate(Geo.stops(fwd), Geo.stops(bwd), Geo.bus(b), st.lat, st.lon, null);
                 if (sb.length() > 0) sb.append("  ·  ");
                 sb.append("bus ").append(r.number);
                 if (Health.isStale(b)) sb.append(" (looks offline)");

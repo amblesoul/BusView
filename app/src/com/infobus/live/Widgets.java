@@ -4,6 +4,7 @@ import android.content.Context;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import com.infobus.live.logic.Arrivals;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -43,29 +44,32 @@ public final class Widgets {
      * Live state of a route relative to *you*: geometry decides arriving vs passed (bus heading → travel direction →
      * stops between the bus and the stop nearest to you); predictions, when present, sharpen the ETA.
      */
-    public static Status status(Model.Route r, List<Model.Bus> buses, List<Model.Pred> preds, List<Model.Station> stations, double userLat, double userLon) {
+    public static Status status(Model.Route r, List<Model.Bus> buses, List<Model.Pred> preds, List<Model.Station> stations, int stationId, double userLat, double userLon) {
         Status s = new Status();
         Theme t = Theme.get();
         if (buses == null) buses = new ArrayList<>();
         if (stations == null) stations = new ArrayList<>();
-        List<Model.Station> fwd = new ArrayList<>(), bwd = new ArrayList<>();
-        for (int i = 0; i < stations.size(); i++) (stations.get(i).forward ? fwd : bwd).add(stations.get(i));
+        List<Model.Station> fwdM = new ArrayList<Model.Station>(), bwdM = new ArrayList<Model.Station>();
+        for (int i = 0; i < stations.size(); i++) (stations.get(i).forward ? fwdM : bwdM).add(stations.get(i));
+        List<Arrivals.Stop> fwd = Geo.stops(fwdM), bwd = Geo.stops(bwdM);
         int bestEta = Integer.MAX_VALUE;
-        Model.Station yourStop = null;
+        Arrivals.Stop yourStop = null;
         for (int i = 0; i < buses.size(); i++) {
             Model.Bus b = buses.get(i);
             if (Health.isStale(b)) { s.offline++; continue; }   // off-route / silent for minutes = not arriving
-            Arrivals.Info info = Arrivals.evaluate(fwd, bwd, b, userLat, userLon);
+            // the server's "reverse" flag, when this bus has a prediction, says which way it travels — use it
+            Model.Pred p = null;
+            if (preds != null) for (int j = 0; j < preds.size(); j++) {
+                Model.Pred q = preds.get(j);
+                if (q.imei.equals(b.imei) && q.routeId == r.id && q.main) { p = q; break; }
+            }
+            Arrivals.Info info = Arrivals.evaluate(fwd, bwd, Geo.bus(b), userLat, userLon, p == null ? null : Boolean.valueOf(p.reverse));
             if (info.passed) { s.passed++; continue; }
             s.arriving++;
-            int eta = info.etaSec;
-            if (preds != null) for (int j = 0; j < preds.size(); j++) {
-                Model.Pred p = preds.get(j);
-                if (p.imei.equals(b.imei) && p.routeId == r.id && p.main) { eta = Math.min(eta, p.sec); break; }
-            }
+            int eta = p != null ? Math.min(info.etaSec, p.sec) : info.etaSec;
             if (eta < bestEta) { bestEta = eta; yourStop = info.yourStop; }
         }
-        s.stopName = yourStop == null ? "" : yourStop.displayName();
+        s.stopName = yourStop == null ? "" : yourStop.name;
         String counts = s.arriving + " arriving" + (s.passed > 0 ? " · " + s.passed + " passed" : "") + (s.offline > 0 ? " · " + s.offline + (s.offline == 1 ? " bus looks offline" : " buses look offline") : "");
         if (buses.isEmpty()) { s.label = "No buses"; s.color = t.gray; s.sub = counts; }
         else if (s.arriving > 0) { s.label = "In ~" + mins(bestEta); s.color = t.green; s.sub = counts; }

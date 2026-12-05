@@ -158,7 +158,7 @@ public final class FavoritesScreen extends Screen {
         double ulat, ulon;
         if (l != null) { ulat = l.getLatitude(); ulon = l.getLongitude(); }
         else { Model.Station ref = st.get(0); ulat = ref.lat; ulon = ref.lon; }
-        Widgets.Status s = Widgets.status(r, buses, null, st, ulat, ulon);
+        Widgets.Status s = Widgets.status(r, buses, null, st, -1, ulat, ulon);
         String sub = s.sub + (l != null && !s.stopName.isEmpty() ? " · " + s.stopName : "");
         Widgets.bind(card, r, sub, s.label, s.color, true, shown);
     }
