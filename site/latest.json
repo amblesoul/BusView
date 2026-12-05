@@ -1,8 +1,8 @@
 {
-  "versionCode": 24,
-  "versionName": "0.11.3",
-  "notes": "Polish: full tab names (Favorites, Recent, All Buses, Trip) that no longer truncate, a bigger bottom card that is easier to drag up and down and collapses to just its handle, and a country picker that shows only real countries.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.3/BusView-0.11.3.apk",
+  "versionCode": 25,
+  "versionName": "0.11.4",
+  "notes": "Arrivals you can trust: a bus is only 'arriving' if it is really travelling toward your stop — its direction comes from the server's own flag, never a guess from the heading alone — and the stops-away count follows only the bus's own path. The bottom card has four sizes: pull it down to half, then to just its thick handle; pull up to bring it back.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.4/BusView-0.11.4.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
