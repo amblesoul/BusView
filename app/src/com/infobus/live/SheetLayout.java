@@ -23,12 +23,13 @@ public final class SheetLayout extends FrameLayout {
 
     private View background, pinned, sheet, handle;
     private FrameLayout overlay;
-    private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(44);
+    private int sheetTop, minTop, peekTop, miniTop, handleZone = Ui.dp(60);   // wide grab band: handle + the row under it
     private static final int EXPANDED = 0, PEEK = 1, MINI = 2;
     private int state = PEEK;
     private int lastInnerH;
     private boolean downInSheet;
     private final Rect hitRect = new Rect();
+    private static final int HANDLE_DP = 28;
     private final int gap = Ui.dp(8);   // floating card: gap to the screen edges like the top card
     private boolean candidate, dragging;
     private float downY, downX;
@@ -124,8 +125,8 @@ public final class SheetLayout extends FrameLayout {
         background.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(innerH, MeasureSpec.EXACTLY));
         pinned.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         minTop = pinned.getMeasuredHeight() + Ui.dp(6);
-        peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(120), innerH * 30 / 100));
-        miniTop = Math.max(peekTop, innerH - Ui.dp(32) - gap);
+        peekTop = Math.max(minTop, innerH - Math.max(Ui.dp(190), innerH * 36 / 100));   // about two cards visible
+        miniTop = Math.max(peekTop, innerH - HANDLE_DP - gap);   // collapsed = the handle alone, nothing sliced off
         if (sheetTop == 0) sheetTop = peekTop;
         keepState(innerH);
         sheetTop = Math.max(minTop, Math.min(miniTop, sheetTop));
@@ -234,7 +235,7 @@ public final class SheetLayout extends FrameLayout {
         LinearLayout zone = Ui.col(c);
         zone.setGravity(Gravity.CENTER);
         zone.setPadding(0, Ui.dp(8), 0, Ui.dp(4));
-        zone.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(28)));
+        zone.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(HANDLE_DP)));
         View bar = new View(c);
         bar.setBackground(Ui.rounded(Ui.withAlpha(Theme.get().onSurfaceVariant, 0.65f), 3));
         zone.addView(bar, new LinearLayout.LayoutParams(Ui.dp(72), Ui.dp(5)));

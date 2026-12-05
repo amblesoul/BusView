@@ -51,10 +51,12 @@ public final class Dialogs {
     }
 
     private static void showCountries(final Activity a, final Runnable onDone) {
-        final List<Model.Country> cs = App.state.countries;
+        final List<Model.Country> all = App.state.countries;
+        final List<Model.Country> cs = new ArrayList<Model.Country>();
+        for (Model.Country c : all) if (isCountry(c)) cs.add(c);   // the API also lists "Организации" (code AA) — not a place anyone lives
         String[] names = new String[cs.size()];
         int checked = 0;
-        for (int i = 0; i < cs.size(); i++) { names[i] = cs.get(i).name; if (cs.get(i).id == App.store.countryId()) checked = i; }
+        for (int i = 0; i < cs.size(); i++) { names[i] = Translit.t(cs.get(i).name); if (cs.get(i).id == App.store.countryId()) checked = i; }
         AlertDialog.Builder builder = new AlertDialog.Builder(a)
                 .setTitle("Country")
                 .setSingleChoiceItems(adapter(a, names), checked, new DialogInterface.OnClickListener() {
@@ -66,6 +68,11 @@ public final class Dialogs {
                 })
                 .setNegativeButton("Cancel", null);
         show(builder);
+    }
+
+    private static boolean isCountry(Model.Country c) {
+        String code = c.code == null ? "" : c.code.trim().toUpperCase();
+        return code.length() == 2 && code.matches("[A-Z]{2}");   // ISO 3166-1 alpha-2 only
     }
 
     private static void loadCities(final Activity a, int countryId, final Runnable onDone) {
@@ -82,7 +89,7 @@ public final class Dialogs {
         final List<Model.City> cs = App.state.cities;
         String[] names = new String[cs.size()];
         int checked = 0;
-        for (int i = 0; i < cs.size(); i++) { names[i] = cs.get(i).name; if (cs.get(i).id == App.store.cityId()) checked = i; }
+        for (int i = 0; i < cs.size(); i++) { names[i] = Translit.t(cs.get(i).name); if (cs.get(i).id == App.store.cityId()) checked = i; }
         AlertDialog.Builder b = new AlertDialog.Builder(a)
                 .setTitle("City")
                 .setSingleChoiceItems(adapter(a, names), checked, new DialogInterface.OnClickListener() {

@@ -33,7 +33,7 @@ import java.util.List;
 
 /** Home: full-screen live map, compact bar with the tab buttons always on the map, and a peeking bottom sheet. */
 public final class MainActivity extends Activity implements Screen.Host, SwipePager.OnPage, Live.Listener {
-    private static final String[] CHIP_TITLES = {"Favs", "Recent", "Buses", "Trip"};
+    private static final String[] CHIP_TITLES = {"Favorites", "Recent", "All Buses", "Trip"};
     private static final int[] CHIP_ICONS = {R.drawable.ic_star, R.drawable.ic_clock, R.drawable.ic_bus, R.drawable.ic_route};
     public static MainActivity instance;
 
@@ -204,24 +204,26 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         bar.addView(tagline, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout chipsRow = Ui.row(this);
+        chipsRow.setGravity(android.view.Gravity.CENTER);
         chipsRow.setGravity(Gravity.CENTER_VERTICAL);
-        chipsRow.setPadding(Ui.dp(8), Ui.dp(0), Ui.dp(8), Ui.dp(8));
+        chipsRow.setPadding(Ui.dp(8), Ui.dp(0), Ui.dp(8), Ui.dp(8));   // equal side margins; chips share the width equally
         final int pages = CHIP_TITLES.length;
         chips = new TextView[pages];
         for (int i = 0; i < pages; i++) {
             final int idx = i;
             TextView chip = Ui.chip(this, CHIP_TITLES[i], CHIP_ICONS[i]);
-            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10);
-            chip.setPadding(Ui.dp(3), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-            chip.setCompoundDrawablePadding(Ui.dp(3));
-            chip.setCompoundDrawablesRelative(Ui.scaledIcon(CHIP_ICONS[i], chip.getCurrentTextColor(), 12), null, null, null);
+            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11.5f);   // navigation labels in dp: never truncate under a large system font scale
+            chip.setPadding(Ui.dp(6), Ui.dp(7), Ui.dp(8), Ui.dp(7));
+            chip.setCompoundDrawablePadding(Ui.dp(5));
+            chip.setCompoundDrawablesRelative(Ui.scaledIcon(CHIP_ICONS[i], chip.getCurrentTextColor(), 14), null, null, null);
             chip.setSingleLine(true);
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pager.setPage(idx, true); }
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 0) cp.leftMargin = Ui.dp(4);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);   // sized to the full word; the row is centred, so spacing is symmetric
+            cp.leftMargin = i > 0 ? Ui.dp(4) : 0;
+            cp.rightMargin = i < pages - 1 ? Ui.dp(4) : 0;
             chipsRow.addView(chip, cp);
             chips[i] = chip;
         }
