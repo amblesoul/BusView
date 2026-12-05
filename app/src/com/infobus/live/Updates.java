@@ -71,7 +71,7 @@ public final class Updates {
                     Config.apply(o.toString());                       // remote config: numbers, URLs and flags we can change without an update
                     r.reportUrl = Config.reportUrl();
                     App.store.setReportUrl(r.reportUrl);
-                    android.util.Log.i("BusViewConfig", "Config applied: liveRefreshMs=" + Config.liveRefreshMs() + " staleMin=" + Config.staleMin() + " offRouteMin=" + Config.offRouteMin() + " friends=" + Config.friends() + " api=" + Config.apiUrl());
+                    android.util.Log.i("BusViewConfig", "Config applied: liveRefreshMs=" + Config.liveRefreshMs() + " staleMin=" + Config.staleMin() + " offRouteMin=" + Config.offRouteMin() + " api=" + Config.apiUrl());
                 } catch (Exception e) { err = e; }
                 final Exception failure = err;
                 App.main.post(new Runnable() {

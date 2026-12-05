@@ -53,7 +53,6 @@ public class MapView extends View {
     private final Map<Integer, Integer> routeColors = new HashMap<>();
     private int paletteIdx = 0;
 
-    private final List<com.infobus.live.logic.FriendList.Friend> friends = new ArrayList<>();
     boolean interactive = true, showStops = false, showAttribution = true;
     String attributionText;
     int selectedStopId = -1;
@@ -96,9 +95,6 @@ public class MapView extends View {
     private final Paint userPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint userHalo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint walkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pFriendRing = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pFriendFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pFriendText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint attrText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint attrBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tagBg = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -129,7 +125,6 @@ public class MapView extends View {
         userPaint.setColor(0xFF2D6C9F); userHalo.setColor(0x332D6C9F);
         walkPaint.setStyle(Paint.Style.STROKE); walkPaint.setStrokeWidth(3f * density); walkPaint.setStrokeCap(Paint.Cap.ROUND);
         walkPaint.setPathEffect(new android.graphics.DashPathEffect(new float[]{9f * density, 7f * density}, 0));
-        pFriendText.setTextAlign(Paint.Align.CENTER); pFriendText.setTypeface(Ui.MEDIUM); pFriendText.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
         tagText.setTypeface(Ui.MEDIUM); tagText.setTextAlign(Paint.Align.CENTER); tagText.setColor(0xFF0D1B2A);
         tagBg.setColor(0xFFF4F1DE);
         attrText.setTypeface(Ui.REGULAR); attrText.setColor(0xFF333333);
@@ -388,13 +383,6 @@ public class MapView extends View {
         invalidate();
     }
 
-    /** Friends' positions: sage rings with their initial, never mixed up with bus tags. */
-    public void setFriends(List<com.infobus.live.logic.FriendList.Friend> list) {
-        friends.clear();
-        if (list != null) for (com.infobus.live.logic.FriendList.Friend f : list) if (f.showOnMap && f.t > 0 && (f.lat != 0 || f.lon != 0)) friends.add(f);
-        invalidate();
-    }
-
     /** Secondary stops (e.g. every stop of the routes on the home map) drawn small when zoomed in. */
     public void setMinorStops(List<Model.Station> ss, double minScale) {
         minorStops = ss;
@@ -585,20 +573,6 @@ public class MapView extends View {
                 canvas.drawText(label, left + Ui.dp(3.5f) + tw / 2, top + sp(9) + Ui.dp(1.5f), tagText);
             }
         }
-        // friends
-        for (com.infobus.live.logic.FriendList.Friend f : friends) {
-            float x = (float) sx(f.lon), y = (float) sy(f.lat);
-            if (x < -40 || y < -40 || x > getWidth() + 40 || y > getHeight() + 40) continue;
-            boolean stale = !com.infobus.live.logic.Crypto.fresh(f.t, System.currentTimeMillis());
-            pFriendRing.setColor(stale ? Ui.withAlpha(0xFF5F7A63, 0.45f) : 0xFF5F7A63);
-            canvas.drawCircle(x, y, Ui.dp(15), pFriendRing);
-            pFriendFill.setColor(stale ? Ui.withAlpha(0xFFF4F1DE, 0.6f) : 0xFFF4F1DE);
-            canvas.drawCircle(x, y, Ui.dp(12), pFriendFill);
-            pFriendText.setColor(stale ? Ui.withAlpha(0xFF0D1B2A, 0.5f) : 0xFF0D1B2A);
-            String initial = f.name.isEmpty() ? "?" : f.name.substring(0, 1).toUpperCase();
-            canvas.drawText(initial, x, y + Ui.dp(4.5f), pFriendText);
-        }
-
         if (moving) postInvalidateOnAnimation();
 
         if (showAttribution && getWidth() > 0) {

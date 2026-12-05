@@ -4,12 +4,12 @@ import java.util.Map;
 
 /**
  * Remote configuration (the "config" block of the update manifest): numbers, strings, URLs and flags that
+ * The Friends feature is parked (see parked/friends); unknown keys such as "friends" are ignored.
  * can change without an app update. Unknown keys are ignored; bad values keep the built-in defaults.
  */
 public final class Config {
     public static final String DEFAULT_API = "https://busview-report.amble-soul-1.workers.dev";
     private static int liveRefreshMs = 5000, staleMin = 5, offRouteMin = 5, stopDotsZoom = 15, pingMovingMs = 30000, pingStillMs = 120000, expireH = 24;
-    private static boolean friends = false;   // parked: enable from the manifest config once Friends is cleared for distribution
     private static String apiUrl = DEFAULT_API, reportUrl = DEFAULT_API + "/report", reportType = null;
 
     private Config() {}
@@ -17,7 +17,7 @@ public final class Config {
     public static void reset() {
         overrideApi = null;
         liveRefreshMs = 5000; staleMin = 5; offRouteMin = 5; stopDotsZoom = 15; pingMovingMs = 30000; pingStillMs = 120000; expireH = 24;
-        friends = false; apiUrl = DEFAULT_API; reportUrl = DEFAULT_API + "/report";
+        apiUrl = DEFAULT_API; reportUrl = DEFAULT_API + "/report";
     }
 
     /** Applies a JSON document (the whole manifest or just its "config" object). Invalid input changes nothing. */
@@ -36,8 +36,6 @@ public final class Config {
         offRouteMin = intOr(c.get("offRouteMin"), offRouteMin, 1, 60);
         stopDotsZoom = intOr(c.get("stopDotsZoom"), stopDotsZoom, 10, 19);
         expireH = intOr(c.get("expireH"), expireH, 1, 72);
-        Boolean f = bool(c.get("friends"));
-        if (f != null) friends = f;
         Object sh = c.get("sharing");
         if (sh instanceof Map) {
             Map<String, Object> m = (Map<String, Object>) sh;
@@ -68,7 +66,6 @@ public final class Config {
     public static int pingMovingMs() { return pingMovingMs; }
     public static int pingStillMs() { return pingStillMs; }
     public static int expireH() { return expireH; }
-    public static boolean friends() { return friends; }
     /** Test-only launch hooks (relay override, sharing on/off) are honoured only when this is true. Always false in releases. */
     public static final boolean TEST_HOOKS = false;
     private static String overrideApi = null;

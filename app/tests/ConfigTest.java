@@ -4,9 +4,8 @@ import com.infobus.live.logic.MiniJson;
 public final class ConfigTest {
     public static void main(String[] a) {
         Config.reset();
-        Config.apply("{\"config\":{\"liveRefreshMs\":9000,\"friends\":false,\"sharing\":{\"pingStillMs\":60000},\"apiUrl\":\"https://x.workers.dev/\",\"reportUrl\":\"https://x.workers.dev/report\"}}");
+        Config.apply("{\"config\":{\"liveRefreshMs\":9000,\"sharing\":{\"pingStillMs\":60000},\"apiUrl\":\"https://x.workers.dev/\",\"reportUrl\":\"https://x.workers.dev/report\"}}");
         T.eq(Config.liveRefreshMs(), 9000, "liveRefreshMs from config");
-        T.check(!Config.friends(), "friends flag from config");
         T.eq(Config.pingStillMs(), 60000, "nested sharing.pingStillMs");
         T.eq(Config.pingMovingMs(), 30000, "unset nested key keeps the default");
         T.eq(Config.apiUrl(), "https://x.workers.dev", "apiUrl trailing slash stripped");
@@ -15,9 +14,6 @@ public final class ConfigTest {
         Config.reset();
         Config.apply("{\"versionName\":\"1.0\"}");
         T.eq(Config.liveRefreshMs(), 5000, "missing config → defaults");
-        T.check(!Config.friends(), "friends default off while parked");
-        Config.apply("{\"config\":{\"friends\":true}}");
-        T.check(Config.friends(), "friends can be re-enabled from the manifest config");
         Config.apply("{\"config\":{\"liveRefreshMs\":\"x\",\"staleMin\":-3,\"offRouteMin\":9}}");
         T.eq(Config.liveRefreshMs(), 5000, "bad type keeps default");
         T.eq(Config.staleMin(), 5, "negative value keeps default");
