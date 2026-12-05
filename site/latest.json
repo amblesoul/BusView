@@ -1,8 +1,8 @@
 {
-  "versionCode": 25,
-  "versionName": "0.11.4",
-  "notes": "Arrivals you can trust: a bus is only 'arriving' if it is really travelling toward your stop — its direction comes from the server's own flag, never a guess from the heading alone — and the stops-away count follows only the bus's own path. The bottom card has four sizes: pull it down to half, then to just its thick handle; pull up to bring it back.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.4/BusView-0.11.4.apk",
+  "versionCode": 27,
+  "versionName": "0.11.5",
+  "notes": "About now carries the amblesoul.com favicon on the Website row — the same dark-and-gold mark now shipping as the site's own favicon. Bug reports and crash reports keep arriving automatically; every new release replaces the old one, so only the current APK is downloadable.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.5/BusView-0.11.5.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
