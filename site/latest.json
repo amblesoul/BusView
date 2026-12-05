@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "0.10.0",
-  "notes": "Card buttons rebuilt as one full-width row; searching a number matches the route number; the drive game shows a small live map of your buses; new Arcade (7 taps on the logo) with Snake, 2048, Flappy, Dino Run, Minesweeper, Sudoku, Tic-Tac-Toe, Pairs, Dots & Boxes and Bricks — each with Easy, Medium and Hard.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.10.0/BusView-0.10.0.apk",
+  "versionCode": 16,
+  "versionName": "0.10.1",
+  "notes": "Every arcade game now shows a small translucent live map of your buses. Gameplay rework: a real dinosaur with higher jumps (hold to jump higher), Flappy with proper physics (tap to flap, hold to rise), Sudoku with full-width big digits placed high and a large number pad, Tic-Tac-Toe with a fair Easy → Medium → Hard gradient, Snake waits for your first swipe, 2048 board centred.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.10.1/BusView-0.10.1.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
