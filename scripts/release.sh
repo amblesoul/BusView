@@ -35,4 +35,11 @@ cp site/index.html site/latest.json dist/public/ 2>/dev/null; cp site/*.png dist
 # the public README + screenshots live in public/ (README.md, docs/*.png) — copied over the generated page README
 if [ -d public ]; then rm -rf dist/public/docs; cp -r public/. dist/public/; fi
 (cd dist/public && git add -A && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push -q "https://github.com/$OWNER/$PUBLIC.git" main)
+# policy: only the newest release stays public (old APKs must not be downloadable)
+for RID in $(curl -s -H "Authorization: token $GITHUB_TOKEN" "$API/releases" | python3 -c "import json,sys; print(' '.join(str(r['id']) for r in json.load(sys.stdin) if r['tag_name'] != 'v$NAME'))"); do
+  curl -s -X DELETE -H "Authorization: token $GITHUB_TOKEN" "$API/releases/$RID" -o /dev/null
+done
+for REF in $(curl -s -H "Authorization: token $GITHUB_TOKEN" "$API/tags" | python3 -c "import json,sys; print(' '.join(t['name'] for t in json.load(sys.stdin) if t['name'] != 'v$NAME'))"); do
+  curl -s -X DELETE -H "Authorization: token $GITHUB_TOKEN" "$API/git/refs/tags/$REF" -o /dev/null
+done
 echo "Released v$NAME → https://github.com/$OWNER/$PUBLIC/releases/tag/v$NAME"

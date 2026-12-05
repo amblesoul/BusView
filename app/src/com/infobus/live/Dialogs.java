@@ -31,10 +31,10 @@ public final class Dialogs {
     public interface StopCb { void onPick(Model.Station s); }
 
     private static final Object[][] SOCIAL = {
-            {"Website", "https://amblesoul.com/", R.drawable.ic_link},
-            {"YouTube", "https://youtube.com/@amblesoul", R.drawable.ic_youtube},
-            {"Instagram", "https://www.instagram.com/amble.soul", R.drawable.ic_instagram},
-            {"LinkedIn", "https://www.linkedin.com/in/dr-azaan/", R.drawable.ic_linkedin},
+            {"Website", "https://amblesoul.com/", R.drawable.ic_website, false},
+            {"YouTube", "https://youtube.com/@amblesoul", R.drawable.ic_youtube, true},
+            {"Instagram", "https://www.instagram.com/amble.soul", R.drawable.ic_instagram, true},
+            {"LinkedIn", "https://www.linkedin.com/in/dr-azaan/", R.drawable.ic_linkedin, true},
     };
 
     private Dialogs() {}
@@ -271,7 +271,8 @@ public final class Dialogs {
         for (final Object[] s : SOCIAL) {
             LinearLayout row = Ui.row(a);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            ImageView ic = Ui.icon(a, (Integer) s[2], Theme.get().primary, 20);
+            boolean tint = (Boolean) s[3];
+            ImageView ic = Ui.icon(a, (Integer) s[2], tint ? Theme.get().primary : 0, 20);   // the website favicon keeps its own brand colors
             row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
             TextView name = Ui.text(a, (String) s[0], 13, Ui.MEDIUM, Theme.get().onSurface);
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));

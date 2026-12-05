@@ -66,7 +66,7 @@ I'm a student in Kokshetau and I take the bus every day. The official app works,
 
 <div align="center"><img src="docs/about.png" width="270" alt="About screen" /></div>
 
-🌐 **[amblesoul.com](https://amblesoul.com/)** · [YouTube](https://youtube.com/@amblesoul) · [Instagram](https://www.instagram.com/amble.soul) · [LinkedIn](https://www.linkedin.com/in/dr-azaan/)
+<img src="docs/amblesoul-favicon.png" width="18" style="border-radius:4px;vertical-align:middle"> **[amblesoul.com](https://amblesoul.com/)** · [YouTube](https://youtube.com/@amblesoul) · [Instagram](https://www.instagram.com/amble.soul) · [LinkedIn](https://www.linkedin.com/in/dr-azaan/)
 
 ## How it's built
 
