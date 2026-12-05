@@ -80,7 +80,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         super.onCreate(b);
         instance = this;
         Theme.init(this);
-        if (getIntent().hasExtra("apiUrl")) Config.setOverrideApi(getIntent().getStringExtra("apiUrl"));   // on-device relay test hook
+        if (Config.TEST_HOOKS && getIntent().hasExtra("apiUrl")) Config.setOverrideApi(getIntent().getStringExtra("apiUrl"));   // on-device relay test hook, inert in releases
         setupWindow();
         buildUi();
         setupCity();
@@ -105,10 +105,10 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             }
         });
         handleIntent(getIntent());
-        if (getIntent().getBooleanExtra("stopshare", false)) {   // test hook: same path as the notification's Stop action
+        if (Config.TEST_HOOKS && getIntent().getBooleanExtra("stopshare", false)) {   // test hook: same path as the notification's Stop action
             root.postDelayed(new Runnable() { @Override public void run() { ShareService.stopSharing(MainActivity.this, true); refreshSharingBanner(); pager.setPage(4, false); } }, 1500);
         }
-        if (getIntent().getBooleanExtra("share", false)) {   // test hook: same path as the Friends switch (permissions must already be granted)
+        if (Config.TEST_HOOKS && getIntent().getBooleanExtra("share", false)) {   // test hook: same path as the Friends switch (permissions must already be granted)
             FriendsStore.get().setSharingEnabled(true);
             root.postDelayed(new Runnable() { @Override public void run() { ShareService.sync(MainActivity.this); refreshSharingBanner(); } }, 1500);
         }

@@ -20,6 +20,7 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 import android.util.Log;
+import com.infobus.live.logic.UpdateNames;
 import java.io.File;
 import java.security.MessageDigest;
 
@@ -123,7 +124,7 @@ public final class UpdateInstall {
         @Override public String getType(Uri uri) { return "application/vnd.android.package-archive"; }
         @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {
             String name = uri.getLastPathSegment();
-            if (name == null || !name.matches("BusView-[0-9A-Za-z.\\\\-]+\\\\.apk")) throw new java.io.FileNotFoundException("not an update package");
+            if (!UpdateNames.isValid(name)) throw new java.io.FileNotFoundException("not an update package");   // tested in UpdateNamesTest
             File f = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name);
             if (!f.isFile()) throw new java.io.FileNotFoundException("missing");
             return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);

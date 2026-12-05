@@ -4,6 +4,7 @@ import { createApp } from '../worker.js';
 import { memoryStore } from '../store.mjs';
 import { fakeGithub } from './helpers.mjs';
 const A_ID = 'a'.repeat(32), B_ID = 'b'.repeat(32);
+const tok = (s) => (s + '-0123456789abcdef0123456789abcdef').slice(0, 40);   // realistic 32+ char bearer tokens
 
 function client(app, token) {
   const call = async (method, path, body) => {
@@ -27,7 +28,7 @@ function client(app, token) {
 }
 
 async function paired(h) {
-  const A = client(h.app, 'tokA'), B = client(h.app, 'tokB');
+  const A = client(h.app, tok('A')), B = client(h.app, tok('B'));
   assert.equal((await A.register(A_ID, 'Azaan')).status, 200);
   assert.equal((await B.register(B_ID, 'Sim Friend')).status, 200);
   const code = (await B.code()).json.code;
@@ -58,7 +59,7 @@ test('register, pairing by code with accept, friendship on both sides', async ()
 
 test('a code is single-use and expires after 10 minutes', async () => {
   const h = harness();
-  const A = client(h.app, 'tokA'), B = client(h.app, 'tokB');
+  const A = client(h.app, tok('A')), B = client(h.app, tok('B'));
   await A.register(A_ID, 'A'); await B.register(B_ID, 'B');
   let code = (await B.code()).json.code;
   await A.request(code, 'A', 'EPH-A-012345678901234567890123456');
@@ -72,7 +73,7 @@ test('a code is single-use and expires after 10 minutes', async () => {
 
 test('declining a request tells the sender and creates no friendship', async () => {
   const h = harness();
-  const A = client(h.app, 'tokA'), B = client(h.app, 'tokB');
+  const A = client(h.app, tok('A')), B = client(h.app, tok('B'));
   await A.register(A_ID, 'A'); await B.register(B_ID, 'B');
   await A.request((await B.code()).json.code, 'A', 'EPH-A-012345678901234567890123456');
   await B.decline((await B.pending()).json[0].id);
@@ -91,7 +92,7 @@ test('encrypted locations: batch upload, friend fetch, viewer-seen, removal wipe
   assert.equal(got.json[0].friendId, B_ID);
   assert.equal(got.json[0].ct, 'ct1');
   // A's read marks "viewed" for B: B learns it through /f/whoami
-  const who = await h.app.fetch(new Request('https://x/f/whoami', { headers: { authorization: 'Bearer tokB' } }), { GITHUB_TOKEN: 't' });
+  const who = await h.app.fetch(new Request('https://x/f/whoami', { headers: { authorization: 'Bearer ' + tok('B') } }), { GITHUB_TOKEN: 't' });
   assert.equal((await who.json()).viewerSeen, h.clock.now);
   assert.equal((await A.remove(B_ID)).status, 200);
   assert.deepEqual((await B.friends()).json, []);
@@ -100,7 +101,7 @@ test('encrypted locations: batch upload, friend fetch, viewer-seen, removal wipe
 
 test('unknown token → 401; writes/day cap → 429 with Retry-After', async () => {
   const h = harness({ writesPerDay: 20 });
-  const anon = client(h.app, 'nope');
+  const anon = client(h.app, 'nope-0123456789abcdef0123456789abcdef');
   assert.equal((await anon.friends()).status, 401);
   const { A, B } = await paired(h);
   for (let i = 0; i < 20; i++) assert.equal((await B.upload([{ friendId: A_ID, iv: 'i', ct: 'c', t: h.clock.now }])).status, 200);
@@ -113,9 +114,19 @@ test('the viewer is told who they are and locations are never stored in plaintex
   const h = harness();
   const { A } = await paired(h);
   const who = await A.whoami ? null : null;
-  const r = await h.app.fetch(new Request('https://x/f/whoami', { headers: { authorization: 'Bearer tokA' } }), { GITHUB_TOKEN: 't' });
+  const r = await h.app.fetch(new Request('https://x/f/whoami', { headers: { authorization: 'Bearer ' + tok('A') } }), { GITHUB_TOKEN: 't' });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).userId, A_ID);
   const row = JSON.stringify(h.store.dump ? h.store.dump() : '');
   assert.ok(!/"lat"/.test(row), 'no plaintext lat field anywhere in the store');
+});
+
+test('a userId cannot be taken over by another token; tokens must be strong', async () => {
+  const h = harness();
+  const A = client(h.app, tok('A')), evil = client(h.app, 'evil-token-0123456789-0123456789');
+  await A.register(A_ID, 'Azaan');
+  const r = await evil.register(A_ID, 'Mallory');
+  assert.equal(r.status, 409);
+  assert.equal((await evil.friends()).status, 401, 'the attacker has no session for that user');
+  assert.equal((await client(h.app, 'short').register('c'.repeat(32), 'X')).status, 401, 'a weak token is rejected');
 });

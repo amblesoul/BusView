@@ -80,6 +80,7 @@ export function createApp({ store, github, now = () => Date.now(), limits = {} }
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
     const t = now();
     const path = url.pathname;
+    if (token && token.length < 32) return json({ error: "Unauthorized" }, 401, headers);
     const registering = path === "/f/register" && req.method === "POST";   // the one call made before the token is known
     const me = token ? await store.getUser(token) : null;
     if (!me && !registering) return json({ error: "Unauthorized" }, 401, headers);
@@ -91,6 +92,9 @@ export function createApp({ store, github, now = () => Date.now(), limits = {} }
       const uid = String(body.userId || ""), name = clean(body.name).slice(0, 40) || "BusView rider";
       if (!/^[0-9a-f]{32}$/.test(uid)) return json({ error: "userId must be 32 hex characters" }, 400, headers);
       if (!token) return json({ error: "Bearer token required" }, 401, headers);
+      if (token.length < 32) return json({ error: "Token too short" }, 401, headers);
+      const owner = await store.userById(uid);
+      if (owner && owner.token !== token) return json({ error: "This user is already registered on another phone" }, 409, headers);   // first registration wins: no takeovers
       if (me && me.userId !== uid) return json({ error: "This token belongs to another user" }, 409, headers);
       await store.upsertUser({ userId: uid, token, name, pubkey: String(body.pubkey || "").slice(0, 200) });
       return json({ ok: true, userId: uid }, 200, headers);

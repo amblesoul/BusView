@@ -22,6 +22,7 @@ export function memoryStore() {
       return n <= limit;
     },
     async getUser(token) { return users.get(token) || null; },
+    async userById(userId) { return byUserId(userId); },
     async upsertUser(u) { users.set(u.token, { userId: u.userId, name: u.name, pubkey: u.pubkey }); },
     async createCode(userId, code, expiresAt) { codes.set(code, { userId, expiresAt }); },
     async takeCode(code, now) { const c = codes.get(code); if (!c) return { unknown: true }; codes.delete(code); return c.expiresAt < now ? { expired: true } : { userId: c.userId }; },
@@ -70,6 +71,7 @@ export function d1Store(db) {
       return (row ? row.n : 0) <= limit;
     },
     async getUser(token) { const u = await first('SELECT user_id, name, pubkey FROM users WHERE token = ?', token); return u ? { userId: u.user_id, name: u.name, pubkey: u.pubkey } : null; },
+    async userById(userId) { const u = await first('SELECT user_id, name, pubkey, token FROM users WHERE user_id = ? LIMIT 1', userId); return u ? { userId: u.user_id, name: u.name, pubkey: u.pubkey, token: u.token } : null; },
     async upsertUser(u) { await run('INSERT INTO users(token, user_id, name, pubkey, created_at) VALUES(?, ?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET user_id = excluded.user_id, name = excluded.name, pubkey = excluded.pubkey', u.token, u.userId, u.name, u.pubkey || '', Date.now()); },
     async createCode(userId, code, expiresAt) { await run('INSERT INTO codes(code, user_id, expires_at) VALUES(?, ?, ?) ON CONFLICT(code) DO UPDATE SET user_id = excluded.user_id, expires_at = excluded.expires_at', code, userId, expiresAt); },
     async takeCode(code, now) {

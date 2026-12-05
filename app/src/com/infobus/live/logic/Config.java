@@ -69,6 +69,8 @@ public final class Config {
     public static int pingStillMs() { return pingStillMs; }
     public static int expireH() { return expireH; }
     public static boolean friends() { return friends; }
+    /** Test-only launch hooks (relay override, sharing on/off) are honoured only when this is true. Always false in releases. */
+    public static final boolean TEST_HOOKS = false;
     private static String overrideApi = null;
     /** Test hook (on-device relay): when set, apiUrl() returns it regardless of what the manifest says. */
     public static void setOverrideApi(String u) { overrideApi = u; }
