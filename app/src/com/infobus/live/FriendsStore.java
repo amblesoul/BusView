@@ -20,7 +20,7 @@ public final class FriendsStore {
     private final SharedPreferences p;
     private final FriendList friends;
     private Identity identity;
-    /** Set when the user pressed Stop in the notification/banner: no sharing until the next app launch. */
+    /** Kept for compatibility; Stop now switches sharing off directly. */
     private static boolean pausedThisLaunch = false;
     /** Set when the relay said "quota": no uploads for a while. */
     static long backoffUntil = 0;

@@ -33,7 +33,7 @@ import java.util.List;
 
 /** Home: full-screen live map, compact bar with the tab buttons always on the map, and a peeking bottom sheet. */
 public final class MainActivity extends Activity implements Screen.Host, SwipePager.OnPage, Live.Listener {
-    private static final String[] CHIP_TITLES = {"Favorites", "Recent", "All Buses", "Trip", "Friends"};
+    private static final String[] CHIP_TITLES = {"Favs", "Recent", "Buses", "Trip", "Friends"};
     private static final int[] CHIP_ICONS = {R.drawable.ic_star, R.drawable.ic_clock, R.drawable.ic_bus, R.drawable.ic_route, R.drawable.ic_people};
     public static MainActivity instance;
     private FriendsScreen friendsScreen;
@@ -105,6 +105,13 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             }
         });
         handleIntent(getIntent());
+        if (getIntent().getBooleanExtra("stopshare", false)) {   // test hook: same path as the notification's Stop action
+            root.postDelayed(new Runnable() { @Override public void run() { ShareService.stopSharing(MainActivity.this, true); refreshSharingBanner(); pager.setPage(4, false); } }, 1500);
+        }
+        if (getIntent().getBooleanExtra("share", false)) {   // test hook: same path as the Friends switch (permissions must already be granted)
+            FriendsStore.get().setSharingEnabled(true);
+            root.postDelayed(new Runnable() { @Override public void run() { ShareService.sync(MainActivity.this); refreshSharingBanner(); } }, 1500);
+        }
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); }
@@ -305,6 +312,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         stopBtn.setClickable(true);
         stopBtn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { ShareService.stopSharing(MainActivity.this, true); refreshSharingBanner(); toast("Sharing paused until the app restarts"); } });
         shareBanner.addView(stopBtn);
+        stopBtn.setTag("stop");
         shareBanner.setVisibility(View.GONE);
         root.overlay().addView(shareBanner, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 

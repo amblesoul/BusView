@@ -60,11 +60,12 @@ public final class ShareService extends Service implements LocationListener {
         return true;
     }
 
-    /** "Stop sharing" from the notification or banner: pauses until the next launch (the switch in Friends stays on). */
-    public static void stopSharing(Context c, boolean pauseLaunch) {
-        if (pauseLaunch) FriendsStore.pauseThisLaunch();
+    /** "Stop sharing" from the notification or banner: sharing is switched off (one tap on the switch turns it back on). */
+    public static void stopSharing(Context c, boolean unused) {
+        FriendsStore.get().setSharingEnabled(false);
         uploadPaused();
         c.stopService(new Intent(c, ShareService.class));
+        if (MainActivity.instance != null) MainActivity.instance.refreshSharingBanner();
     }
 
     /** Tells friends "sharing paused" so nobody sees a stale place as if it were live. Best effort. */

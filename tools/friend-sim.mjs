@@ -31,11 +31,12 @@ if (cmd === 'code') {
   const pending = await call('GET', '/f/pending');
   if (!pending.length) { console.log('no pending request'); process.exit(2); }
   const req = pending[0];
-  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
-  const secret = ecdh.computeSecret(crypto.createPublicKey({ key: unb64(req.ephPub), format: 'der', type: 'spki' }));
+  const kp = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const other = crypto.createPublicKey({ key: unb64(req.ephPub), format: 'der', type: 'spki' });
+  const secret = crypto.diffieHellman({ privateKey: kp.privateKey, publicKey: other });
   const [a, b] = [state.id, req.fromUserId].sort();
   const key = Buffer.from(crypto.hkdfSync('sha256', secret, Buffer.from(a + '|' + b), Buffer.from('busview-friend-v1'), 32));
-  await call('POST', '/f/accept', { id: req.id, ephPub: b64(ecdh.getPublicKey(null, 'der')) });
+  await call('POST', '/f/accept', { id: req.id, ephPub: b64(kp.publicKey.export({ type: 'spki', format: 'der' })) });
   state.friend = { id: req.fromUserId, name: req.fromName, key: key.toString('base64url') };
   fs.writeFileSync(stateFile, JSON.stringify(state));
   console.log(JSON.stringify({ paired: req.fromName }));
@@ -52,9 +53,10 @@ if (cmd === 'code') {
   const out = [];
   for (const r of rows) {
     if (r.friendId !== state.friend.id) continue;
-    const [iv, ct] = r.ct ? [unb64(r.iv), unb64(r.ct)] : [null, null];
+    const buf = unb64(r.ct), tag = buf.subarray(buf.length - 16), body = buf.subarray(0, buf.length - 16);   // Java appends the GCM tag
     const d = crypto.createDecipheriv('aes-256-gcm', unb64(state.friend.key), unb64(r.iv));
-    const pt = Buffer.concat([d.update(unb64(r.ct)), d.final()]).toString('utf8');
+    d.setAuthTag(tag);
+    const pt = Buffer.concat([d.update(body), d.final()]).toString('utf8');
     out.push({ friend: state.friend.name, t: r.t, payload: JSON.parse(pt), ageSec: Math.round((Date.now() - r.t) / 1000) });
   }
   console.log(JSON.stringify(out, null, 1));

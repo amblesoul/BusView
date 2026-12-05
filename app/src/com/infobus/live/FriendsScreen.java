@@ -100,7 +100,7 @@ public final class FriendsScreen extends Screen {
         shareCol.addView(Ui.text(getContext(), "Share my location with friends", 14, Ui.MEDIUM, t.onSurface));
         String state = !st.sharingEnabled() ? "Off — turn on to let friends see where you are"
                 : ShareService.running() ? "On · a notification shows while sharing · Stop any time"
-                : FriendsStore.pausedThisLaunch() ? "Paused until the app restarts" : "On · starts when location is allowed";
+                : !ShareService.hasPermission(getContext()) ? "On, but location is not allowed in the background" : "On · starting…";
         shareCol.addView(Ui.text(getContext(), state, 12, Ui.REGULAR, t.onSurfaceVariant));
         shareRow.addView(shareCol, new LinearLayout.LayoutParams(0, -2, 1f));
         android.widget.Switch sw = new android.widget.Switch(getContext());
@@ -188,6 +188,7 @@ public final class FriendsScreen extends Screen {
         add.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_star_off, t.onPrimary, 14), null, null, null);
         add.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { addFriend(); } });
         actions.addView(add, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (myCode != null && myCodeExpires < System.currentTimeMillis()) myCode = null;
         TextView code = Ui.chip(getContext(), myCode != null ? "My code " + myCode : "Show my code", R.drawable.ic_info);
         code.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showCode(); } });
         LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(0, -2, 1f); cp2.leftMargin = dp(8);
@@ -317,7 +318,6 @@ public final class FriendsScreen extends Screen {
             return;
         }
         FriendsStore.get().setSharingEnabled(true);
-        FriendsStore.resumeThisLaunch();
         ShareService.sync(getContext());
         render();
     }
@@ -332,7 +332,7 @@ public final class FriendsScreen extends Screen {
 
     /** Called from MainActivity after the permission result. */
     void onPermissionResult(boolean granted, int code) {
-        if (granted) { if (code == 20 && Build.VERSION.SDK_INT >= 29) turnOn(); else { FriendsStore.get().setSharingEnabled(true); FriendsStore.resumeThisLaunch(); ShareService.sync(getContext()); } }
+        if (granted) { if (code == 20 && Build.VERSION.SDK_INT >= 29) turnOn(); else { FriendsStore.get().setSharingEnabled(true); ShareService.sync(getContext()); } }
         else if (host != null) host.toast("Location permission is needed to share");
         render();
     }
