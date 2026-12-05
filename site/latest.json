@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "0.10.3",
-  "notes": "2048 tiles now glide and pop. Crash reports reach the developer automatically (and so do bug reports, with your phone's details filled in). Fixes we can ship without a download arrive through remote settings, and future updates install with one tap inside the app.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.10.3/BusView-0.10.3.apk",
+  "versionCode": 21,
+  "versionName": "0.11.0",
+  "notes": "Friends: pair with a friend by a 6-digit code and see where they are right now on your map — did they get home? Your location is shared only while you want it, with a visible notification and a one-tap Stop; it's encrypted so the server never sees it. Also: crash reports now reach the developer automatically, and updates install with one tap.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.0/BusView-0.11.0.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
