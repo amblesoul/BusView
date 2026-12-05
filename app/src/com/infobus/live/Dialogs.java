@@ -31,6 +31,7 @@ public final class Dialogs {
     public interface StopCb { void onPick(Model.Station s); }
 
     private static final Object[][] SOCIAL = {
+            {"Website", "https://amblesoul.com/", R.drawable.ic_link},
             {"YouTube", "https://youtube.com/@amblesoul", R.drawable.ic_youtube},
             {"Instagram", "https://www.instagram.com/amble.soul", R.drawable.ic_instagram},
             {"LinkedIn", "https://www.linkedin.com/in/dr-azaan/", R.drawable.ic_linkedin},

@@ -4,7 +4,7 @@
 
 # BusView
 
-**Live buses for Kokshetau, on a minimal map-first Android app — see which bus is coming to *your* stop, how full it is, and when it arrives.**
+**The independent, map-first alternative to the official Infobus app and the infobus.kz website — live buses for Kazakhstan, Russia and Ukraine, with honest arrivals at *your* stop.**
 
 [![Latest release](https://img.shields.io/github/v/release/amblesoul/BusView?label=Download&style=flat-square)](https://github.com/amblesoul/BusView/releases/latest)
 ![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square)
@@ -18,6 +18,22 @@
 <img src="docs/home.png" width="270" alt="Home: live buses on the map, favorites in the sheet" /> <img src="docs/arcade.png" width="270" alt="Arcade hub with eleven mini games" /> <img src="docs/game-sudoku.png" width="270" alt="Sudoku in the arcade" />
 
 ---
+
+## BusView is an alternative to Infobus
+
+BusView is an **independent, unofficial alternative** to the official *Infobus* Android app and the [infobus.kz](https://infobus.kz) website. It uses the same public live-data feed, rebuilt as a map-first app: the bus you care about first, arrivals you can trust, nothing you didn't ask for. It is not affiliated with KazInterSoft, the operator of Infobus.
+
+### Where it works
+
+BusView shows buses for every city the Infobus feed covers:
+
+| Country | Cities |
+|---|---|
+| 🇰🇿 Kazakhstan | 13 cities — Astana, Kokshetau, Aktobe, Kostanay, Semey, Taldykorgan, Petropavl, Ridder, Shchuchinsk, Kulsary, Ayagoz, Abay region, Yeskeldy district |
+| 🇷🇺 Russia | Apatity-Kirovsk |
+| 🇺🇦 Ukraine | Kremenchuk |
+
+Pick your country and city at the top of the home screen. More cities appear automatically as the feed adds them.
 
 ## Why BusView exists
 
@@ -50,7 +66,7 @@ I'm a student in Kokshetau and I take the bus every day. The official app works,
 
 <div align="center"><img src="docs/about.png" width="270" alt="About screen" /></div>
 
-Follow me: [YouTube](https://youtube.com/@amblesoul) · [Instagram](https://www.instagram.com/amble.soul) · [LinkedIn](https://www.linkedin.com/in/dr-azaan/)
+🌐 **[amblesoul.com](https://amblesoul.com/)** · [YouTube](https://youtube.com/@amblesoul) · [Instagram](https://www.instagram.com/amble.soul) · [LinkedIn](https://www.linkedin.com/in/dr-azaan/)
 
 ## How it's built
 
