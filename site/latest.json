@@ -1,8 +1,8 @@
 {
-  "versionCode": 17,
-  "versionName": "0.10.2",
-  "notes": "Every game-over now has a Play again button under the heading; HUD hints no longer run under the buttons. Dino Run removed; Bricks ball is faster; Car Drive is hold-to-drive (hold to accelerate, release to slow and stop) with the arcade difficulty. About: developer beside the logo, medical student at Shokan Ualikhanov Kokshetau University, why BusView exists, Report a bug / Suggest a feature buttons, socials. Bus card no longer shows an empty warning line.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.10.2/BusView-0.10.2.apk",
+  "versionCode": 19,
+  "versionName": "0.10.3",
+  "notes": "2048 tiles now glide and pop. Crash reports reach the developer automatically (and so do bug reports, with your phone's details filled in). Fixes we can ship without a download arrive through remote settings, and future updates install with one tap inside the app.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.10.3/BusView-0.10.3.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
