@@ -235,7 +235,7 @@ public final class Dialogs {
         head.addView(titles, tp);
         col.addView(head);
 
-        TextView med = Ui.text(a, "\uD83E\uDE81 Medical student, interning at Shokan Ualikhanov Kokshetau University", 12.5f, Ui.REGULAR, t.onSurface);
+        TextView med = Ui.text(a, "\uD83E\uDE7A Medical student, interning at Shokan Ualikhanov Kokshetau University", 12.5f, Ui.REGULAR, t.onSurface);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2); mp.topMargin = Ui.dp(12);
         col.addView(med, mp);
         TextView place = Ui.text(a, "\uD83D\uDCCD Kokshetau, Kazakhstan", 12.5f, Ui.REGULAR, t.onSurface);

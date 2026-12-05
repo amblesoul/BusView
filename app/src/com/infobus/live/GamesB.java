@@ -6,53 +6,29 @@ import android.view.MotionEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.infobus.live.logic.G2048Core;
 import static com.infobus.live.MiniGame.G.*;
 
 /** 2048, Pairs (memory) and Tic-Tac-Toe — puzzle games. */
 final class GamesB {
 
-    /** 2048: swipe to slide and merge; reach the target tile. */
+    /** 2048: swipe to slide and merge (tiles glide, merges pop); reach the target tile. */
     static final class G2048 implements MiniGame {
-        int[][] b = new int[4][4];
+        final G2048Core core = new G2048Core();
         int w, h, cell, gap, ox, score, target, best, diff; float oy;
         boolean won, dead;
         float tx, ty;
+        java.util.List<G2048Core.Move> anim; long animAt; final java.util.HashSet<Long> mergedCells = new java.util.HashSet<>(); int spawnR = -1, spawnC = -1;
+        static final long SLIDE_MS = 110, POP_MS = 90, SPAWN_MS = 100;
+
         public String title() { return "2048"; }
         public String hint() { return "Swipe to slide · reach the target"; }
         public void start(int w, int h, int d) {
-            this.w = w; this.h = h; diff = d; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) b[r][c] = 0;
-            score = 0; won = false; dead = false; target = d == 0 ? 256 : d == 1 ? 512 : 2048;
+            this.w = w; this.h = h; diff = d; core.reset(); score = 0; won = false; dead = false; target = d == 0 ? 256 : d == 1 ? 512 : 2048;
             gap = dp(8); cell = (Math.min(w, h - dp(70) - top()) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2;
             float boardH = cell * 4 + gap * 3 + dp(16);
             oy = dp(60) + top() + Math.max(0, (h - dp(60) - top() - boardH) / 2);   // centred below the band, no dead gap
-            spawn(); spawn();
-        }
-        void spawn() {
-            List<int[]> empty = new ArrayList<>();
-            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) if (b[r][c] == 0) empty.add(new int[]{r, c});
-            if (empty.isEmpty()) return;
-            int[] e = empty.get(rnd.nextInt(empty.size()));
-            b[e[0]][e[1]] = rnd.nextInt(10) < 9 ? 2 : 4;
-        }
-        int at(int i, int j, int dir) { return dir == 0 ? b[i][j] : dir == 1 ? b[i][3 - j] : dir == 2 ? b[j][i] : b[3 - j][i]; }
-        void set(int i, int j, int dir, int v) { if (dir == 0) b[i][j] = v; else if (dir == 1) b[i][3 - j] = v; else if (dir == 2) b[j][i] = v; else b[3 - j][i] = v; }
-        boolean slide(int dir) {
-            boolean moved = false;
-            for (int i = 0; i < 4; i++) {
-                int[] vals = new int[4]; int n = 0;
-                for (int j = 0; j < 4; j++) { int v = at(i, j, dir); if (v != 0) vals[n++] = v; }
-                int[] out = new int[4]; int m = 0;
-                for (int j = 0; j < n; j++) {
-                    if (j + 1 < n && vals[j] == vals[j + 1]) { out[m++] = vals[j] * 2; score += vals[j] * 2; if (vals[j] * 2 >= target) won = true; j++; }
-                    else out[m++] = vals[j];
-                }
-                for (int j = 0; j < 4; j++) { int v = j < m ? out[j] : 0; if (at(i, j, dir) != v) moved = true; set(i, j, dir, v); }
-            }
-            return moved;
-        }
-        boolean canMove() {
-            for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) { if (b[r][c] == 0) return true; if (c < 3 && b[r][c] == b[r][c + 1]) return true; if (r < 3 && b[r][c] == b[r + 1][c]) return true; }
-            return false;
+            anim = null; mergedCells.clear(); spawnR = spawnC = -1;
         }
         public boolean touch(MotionEvent e) {
             int a = e.getActionMasked();
@@ -62,10 +38,25 @@ final class GamesB {
                 float dx = e.getX() - tx, dy = e.getY() - ty;
                 if (Math.max(Math.abs(dx), Math.abs(dy)) < dp(24)) return true;
                 int dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
-                if (slide(dir)) { spawn(); if (!canMove()) dead = true; }
+                java.util.List<G2048Core.Move> moves = core.slide(dir);
+                if (moves.isEmpty()) return true;
+                // the core is already final; remember where a tile spawns so it can scale in
+                core.spawn();
+                int[][] bd = core.board();
+                // the spawned cell is the one occupied now that no move ends on
+                spawnR = spawnC = -1;
+                boolean[][] ends = new boolean[4][4];
+                for (G2048Core.Move m : moves) ends[m.tr][m.tc] = true;
+                for (int r = 0; r < 4 && spawnR < 0; r++) for (int c = 0; c < 4; c++) if (bd[r][c] != 0 && !ends[r][c]) { spawnR = r; spawnC = c; break; }
+                mergedCells.clear();
+                for (G2048Core.Move m : moves) if (m.mergedValue != 0) mergedCells.add((long) (m.tr * 4 + m.tc));
+                anim = moves; animAt = System.currentTimeMillis();
+                score = core.score(); if (core.score() >= target) won = true;
+                if (!core.canMove()) dead = true;
             }
             return true;
         }
+        private static int count(int[][] bd) { int n = 0; for (int[] row : bd) for (int v : row) if (v != 0) n++; return n; }
         public void step(long now) {}
         public boolean over() { return won || dead; }
         public String result() { return (won ? "You reached " + target + "!  " : dead ? "No more moves.  " : "") + "Score " + score; }
@@ -74,22 +65,40 @@ final class GamesB {
             int i = 0; while (v > 1 && i < cs.length - 1) { v >>= 1; i++; }
             return cs[i];
         }
+        private void tile(Canvas c, Theme t, float l, float tp, float size, int v, float scale) {
+            float cx = l + size / 2f, cy = tp + size / 2f, half = size * scale / 2f;
+            box(c, cx - half, cy - half, cx + half, cy + half, v == 0 ? (t.dark ? 0xFF22314A : 0xFFE6DFCC) : color(v), 8 * scale);
+            if (v != 0) {
+                int fg = v >= 32 ? 0xFFF4F1DE : 0xFF0D1B2A;
+                p.setColor(fg); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Ui.MEDIUM);
+                float sp = (v < 100 ? 30 : v < 1000 ? 24 : 18) * scale;
+                p.setTextSize(sp * android.content.res.Resources.getSystem().getDisplayMetrics().scaledDensity);
+                Paint.FontMetrics fm = p.getFontMetrics();
+                c.drawText(v + "", cx, cy - (fm.ascent + fm.descent) / 2, p);
+            }
+        }
         public void draw(Canvas c, Theme t) {
             box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
             text(c, "Score " + score + "   Target " + target, dp(18), dp(36), 14, t.onSurface, false, Paint.Align.LEFT);
             box(c, ox - dp(8), oy - dp(8), ox + cell * 4 + gap * 3 + dp(8), oy + cell * 4 + gap * 3 + dp(8), t.dark ? 0xFF1B263B : 0xFFD9D2BC, 14);
-            for (int r = 0; r < 4; r++) for (int cc = 0; cc < 4; cc++) {
-                float l = ox + cc * (cell + gap), tp = oy + r * (cell + gap);
-                int v = b[r][cc];
-                box(c, l, tp, l + cell, tp + cell, v == 0 ? (t.dark ? 0xFF22314A : 0xFFE6DFCC) : color(v), 8);
-                if (v != 0) {
-                    int fg = v >= 32 ? 0xFFF4F1DE : 0xFF0D1B2A;
-                    p.setColor(fg); p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Ui.MEDIUM);
-                    float sp = v < 100 ? 30 : v < 1000 ? 24 : 18;
-                    p.setTextSize(sp * android.content.res.Resources.getSystem().getDisplayMetrics().scaledDensity);
-                    Paint.FontMetrics fm = p.getFontMetrics();
-                    c.drawText(v + "", l + cell / 2f, tp + cell / 2f - (fm.ascent + fm.descent) / 2, p);
+            // empty cells
+            for (int r = 0; r < 4; r++) for (int cc = 0; cc < 4; cc++) box(c, ox + cc * (cell + gap), oy + r * (cell + gap), ox + cc * (cell + gap) + cell, oy + r * (cell + gap) + cell, t.dark ? 0xFF22314A : 0xFFE6DFCC, 8);
+            long now = System.currentTimeMillis(), el = now - animAt;
+            if (anim != null && el < SLIDE_MS) {
+                float f = (float) el / SLIDE_MS; float ease = 1f - (1f - f) * (1f - f);
+                for (G2048Core.Move m : anim) {
+                    float l = ox + (m.fc + (m.tc - m.fc) * ease) * (cell + gap), tp = oy + (m.fr + (m.tr - m.fr) * ease) * (cell + gap);
+                    tile(c, t, l, tp, cell, m.value, 1f);
                 }
+                return;
+            }
+            int[][] bd = core.board();
+            for (int r = 0; r < 4; r++) for (int cc = 0; cc < 4; cc++) {
+                int v = bd[r][cc];
+                float scale = 1f;
+                if (anim != null && mergedCells.contains((long) (r * 4 + cc)) && el < SLIDE_MS + POP_MS) scale = 1.15f - 0.15f * (el - SLIDE_MS) / POP_MS;
+                if (anim != null && r == spawnR && cc == spawnC && el < SLIDE_MS + SPAWN_MS) scale = 0.6f + 0.4f * (el - SLIDE_MS) / SPAWN_MS;
+                if (v != 0) tile(c, t, ox + cc * (cell + gap), oy + r * (cell + gap), cell, v, scale);
             }
             if (over()) gameOver(c, w, h, t, won ? "You win!" : "Game over", "Score " + score, "Play again");
         }
