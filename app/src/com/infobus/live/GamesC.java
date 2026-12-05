@@ -13,12 +13,12 @@ final class GamesC {
 
     /** Minesweeper: tap to reveal, long-press to flag; the first tap is always safe. */
     static final class Minesweeper implements MiniGame {
-        int n, mines, cell, ox, oy, w, h, opened, flags, state;   // state 0 playing, 1 won, 2 lost
+        int n, mines, cell, ox, oy, w, h, opened, flags, state, diff;   // state 0 playing, 1 won, 2 lost
         boolean[] mine, open, flag; int[] num; boolean placed; long downAt; float downX, downY;
         public String title() { return "Minesweeper"; }
         public String hint() { return "Tap to reveal · long-press to flag"; }
         public void start(int w, int h, int d) {
-            this.w = w; this.h = h; n = d == 0 ? 9 : d == 1 ? 12 : 16; mines = d == 0 ? 10 : d == 1 ? 24 : 48;
+            this.w = w; this.h = h; diff = d; n = d == 0 ? 9 : d == 1 ? 12 : 16; mines = d == 0 ? 10 : d == 1 ? 24 : 48;
             mine = new boolean[n * n]; open = new boolean[n * n]; flag = new boolean[n * n]; num = new int[n * n];
             opened = 0; flags = 0; state = 0; placed = false;
             cell = Math.min((w - dp(16)) / n, (h - dp(50) - top()) / n); ox = (w - n * cell) / 2; oy = dp(36) + top() + Math.max(0, (h - dp(36) - top() - n * cell) / 2);
@@ -51,6 +51,7 @@ final class GamesC {
         }
         public boolean touch(MotionEvent e) {
             int a = e.getActionMasked();
+            if (state != 0) { if (a == MotionEvent.ACTION_DOWN && hitAgain(e.getX(), e.getY())) start(w, h, diff); return true; }
             if (a == MotionEvent.ACTION_DOWN) { downAt = System.currentTimeMillis(); downX = e.getX(); downY = e.getY(); }
             if (a == MotionEvent.ACTION_UP) {
                 int i = idx(e.getX(), e.getY());
@@ -80,7 +81,7 @@ final class GamesC {
                     if (flag[i]) { p.setColor(0xFFE8710A); p.setTypeface(Ui.MEDIUM); p.setTextSize(cell * 0.5f); p.setTextAlign(Paint.Align.CENTER); Paint.FontMetrics fm = p.getFontMetrics(); c.drawText("!", l + cell / 2f, tp + cell / 2f - (fm.ascent + fm.descent) / 2, p); }
                 }
             }
-            if (over()) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, state == 1 ? "Cleared!" : "Boom!", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, "tap ↻ to play again", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+            if (over()) gameOver(c, w, h, t, state == 1 ? "Cleared!" : "Boom!", result(), "Play again");
         }
     }
 
@@ -114,7 +115,8 @@ final class GamesC {
             return false;
         }
         public boolean touch(MotionEvent e) {
-            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || won) return true;
+            if (won) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN && hitAgain(e.getX(), e.getY())) start(w, h, diff); return true; }
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
             float x = e.getX(), y = e.getY();
             if (y >= padTop) {
                 int k = (int) (x / (w / 5f)); if (k < 0 || k > 4) return true;
@@ -158,7 +160,7 @@ final class GamesC {
                 button(c, r, label, t.surfaceVariant, t.onSurface, 24);
             }
             text(c, "Mistakes " + mistakes, dp(18), dp(26), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
-            if (won) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, "Solved!", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, result() + " · tap ↻ for a new puzzle", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+            if (won) gameOver(c, w, h, t, "Solved!", result(), "New puzzle");
         }
     }
 
@@ -205,7 +207,8 @@ final class GamesC {
             }
         }
         public boolean touch(MotionEvent e) {
-            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || over || turn != 0) return true;
+            if (over()) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN && hitAgain(e.getX(), e.getY())) start(w, h, diff); return true; }
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || turn != 0) return true;
             float x = e.getX(), y = e.getY();
             float fx = (x - ox) / cell, fy = (y - oy) / cell;
             float dx = Math.abs(fx - Math.round(fx)), dy = Math.abs(fy - Math.round(fy));
@@ -235,7 +238,7 @@ final class GamesC {
             for (int i = 0; i < n - 1; i++) for (int j = 0; j < n; j++) if (v(i, j)) { p.setColor(0xFF0D1B2A); c.drawLine(ox + j * cell, oy + i * cell, ox + j * cell, oy + (i + 1) * cell, p); }
             p.setColor(t.dark ? 0xFFF4F1DE : 0xFF0D1B2A);
             for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) c.drawCircle(ox + j * cell, oy + i * cell, dp(4), p);
-            if (over) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, result(), w / 2f, h / 2f, 26, 0xFFF4F1DE); text(c, "tap ↻ to play again", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+            if (over) gameOver(c, w, h, t, result(), null, "Play again");
         }
     }
 

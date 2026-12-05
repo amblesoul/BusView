@@ -14,6 +14,7 @@ import android.view.Gravity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import static com.infobus.live.MiniGame.G.*;
 
 /**
  * Easter-egg mini game (7 quick taps on the logo): endless top-down driving in the BusView palette.
@@ -27,6 +28,7 @@ public final class GameActivity extends Activity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Theme.get().background);
         final GameView v = new GameView(this);
+        v.diff = Math.max(0, Math.min(2, getIntent().getIntExtra("diff", 1)));
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(v, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -93,11 +95,18 @@ public final class GameActivity extends Activity {
         private final RectF tmp = new RectF();
         private final Path star = new Path();
         private final RectF back = new RectF(), restart = new RectF();
-        private float carX, targetX, roadW, roadCenter, speed = 3.6f, dist;
-        private int stars, ticks, padTop, padBottom;
-        private boolean picked, crashed;
-        private long lastSpawn, lastStar, lastTree, crashAt;
+        private float carX, targetX, roadW, roadCenter, dist;
+        private int stars, ticks, padTop, padBottom, diff = 1;
+        private boolean picked, crashed, held;
+        private long crashAt, lastFrame;
+        private float ps;              // player speed, px/s — hold to accelerate, release to stop
+        private float travel;          // px travelled: drives the dashes and distance-based spawning
+        private float nextTraffic, nextStar, nextTree;
+        private final RectF again = new RectF();
         private Car car = CARS[0];
+
+        private float maxSpeed() { return Ui.dp(diff == 0 ? 740 : diff == 1 ? 840 : 940) + Ui.dp(car.boost * 50); }
+        private float cruise() { return Ui.dp(diff == 0 ? 360 : diff == 1 ? 390 : 420); }
 
         GameView(Context c) {
             super(c);
@@ -132,10 +141,12 @@ public final class GameActivity extends Activity {
                 return true;
             }
             if (crashed) {
-                if (a == MotionEvent.ACTION_DOWN && System.currentTimeMillis() - crashAt > 600) { picked = false; obs.clear(); }
+                if (a == MotionEvent.ACTION_DOWN && System.currentTimeMillis() - crashAt > 500 && again.contains(x, y)) { picked = false; obs.clear(); sparks.clear(); }
                 return true;
             }
-            if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) targetX = x;
+            if (a == MotionEvent.ACTION_DOWN) { held = true; targetX = x; }
+            else if (a == MotionEvent.ACTION_MOVE) targetX = x;
+            else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) held = false;
             return true;
         }
 
@@ -148,9 +159,9 @@ public final class GameActivity extends Activity {
         }
 
         private void resetRun() {
-            obs.clear(); sparks.clear(); dist = 0; stars = 0; speed = 3.6f; crashed = false;
+            obs.clear(); sparks.clear(); dist = 0; stars = 0; crashed = false; held = false; ps = 0; travel = 0; lastFrame = 0;
             carX = targetX = getWidth() / 2f;
-            lastSpawn = lastStar = lastTree = 0;
+            nextTraffic = Ui.dp(750); nextStar = Ui.dp(1300); nextTree = 0;
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) { carX = targetX = w / 2f; }
@@ -166,13 +177,98 @@ public final class GameActivity extends Activity {
             if (!picked) drawPicker(canvas, w, h, t);
             else {
                 drawCar(canvas, carX, carY(), car, (targetX - carX) * 0.08f);
+                if (!crashed && !held && ps < dp(20)) {
+                    float hintY = carY() - dp(78);
+                    box(canvas, w / 2f - dp(150), hintY - dp(16), w / 2f + dp(150), hintY + dp(10), alpha(0xFF0D1B2A, 0.6f), 12);
+                    text(canvas, fit("Hold to drive · drag to steer · release to slow", dp(290), 13), w / 2f, hintY, 13, 0xFFF4F1DE, false, Paint.Align.CENTER);
+                }
                 drawHud(canvas, w, h, t);
                 if (crashed) drawCrash(canvas, w, h, t);
             }
             postInvalidateOnAnimation();
         }
 
-        private float playerSpeed() { return Math.min(10f, 3.6f + car.boost + dist / 320f * 0.5f); }
+        private void step() {
+            long now = System.currentTimeMillis();
+            float dt = lastFrame == 0 ? 0.016f : Math.min(0.04f, (now - lastFrame) / 1000f);
+            lastFrame = now;
+            stepSparks();
+            if (crashed) return;
+            ticks++;
+            float target = held ? maxSpeed() : 0;
+            float accel = Ui.dp(held ? 1600 : 2100);   // full speed in ~0.5 s, stopped in ~0.45 s
+            if (ps < target) ps = Math.min(target, ps + accel * dt); else ps = Math.max(target, ps - accel * dt);
+            float scrollPx = ps * dt;
+            travel += scrollPx;
+            dist += scrollPx / Ui.dp(1) * 0.45f;
+            float k = 1f - (float) Math.pow(1f - Math.min(0.9f, car.grip * 1.6f), dt * 60f);
+            carX += (targetX - carX) * k;
+            float half = Ui.dp(car.width / 2 + 2);
+            if (carX < roadCenter - roadW / 2 + half) carX = roadCenter - roadW / 2 + half;
+            if (carX > roadCenter + roadW / 2 - half) carX = roadCenter + roadW / 2 - half;
+            for (int i = obs.size() - 1; i >= 0; i--) {
+                Ob o = obs.get(i);
+                boolean moving = o.kind == BIKE || o.kind == CAR_OB || o.kind == BUS;   // traffic has its own speed
+                o.y += ((moving ? ps - o.speed : ps)) * dt;
+                if (o.y > getHeight() + 160 || o.y < -700) { obs.remove(i); continue; }
+                if (o.kind == STAR) {
+                    if (Math.hypot(o.x - carX, o.y - carY()) < Ui.dp(26)) {
+                        stars++; vibrate(getContext(), 15); obs.remove(i);
+                        for (int q = 0; q < 10; q++) sparks.add(new Spark(o.x, o.y, (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, 14));
+                    }
+                    continue;
+                }
+                if (o.kind >= TREE) continue;
+                float cw = Ui.dp(car.width) * 0.36f, ch = Ui.dp(car.length) * 0.40f;
+                if (Math.abs(o.x - carX) < cw + o.w / 2 && Math.abs(o.y - carY()) < ch + o.h / 2) {
+                    crashed = true; crashAt = now; vibrate(getContext(), 380);
+                    for (int q = 0; q < 18; q++) sparks.add(new Spark(o.x, o.y, (rnd.nextFloat() - 0.5f) * 14, (rnd.nextFloat() - 0.5f) * 14, 22));
+                    break;
+                }
+            }
+            if (travel >= nextTraffic) { nextTraffic = travel + Ui.dp(620 + rnd.nextFloat() * 260); spawnTraffic(); }
+            if (travel >= nextStar) { nextStar = travel + Ui.dp(1000 + rnd.nextFloat() * 500); spawnStar(); }
+            if (travel >= nextTree) { nextTree = travel + Ui.dp(170 + rnd.nextFloat() * 130); spawnTree(); }
+        }
+
+        /** Traffic and rocks spawn only into a clear lane, so nothing ever overlaps; traffic speed is absolute (lane factor × cruise). */
+        private void spawnTraffic() {
+            int k = rnd.nextInt(10);
+            int kind = k < 2 ? ROCK : k < 4 ? BIKE : k < 8 ? CAR_OB : BUS;
+            int lane = pickLane(kind == ROCK);
+            if (lane < 0) return;
+            Ob o = new Ob();
+            o.kind = kind; o.lane = lane;
+            float laneFactor = LANE_SPEED[lane];
+            switch (kind) {
+                case ROCK: o.w = Ui.dp(30); o.h = o.w; o.speed = 0; break;
+                case BIKE: o.w = Ui.dp(12); o.h = Ui.dp(26); o.speed = cruise() * laneFactor; break;
+                case CAR_OB: Car c = CARS[rnd.nextInt(CARS.length)]; o.variant = rnd.nextInt(CARS.length); o.w = Ui.dp(c.width); o.h = Ui.dp(c.length); o.speed = cruise() * laneFactor; break;
+                default: o.w = Ui.dp(34); o.h = Ui.dp(78); o.speed = cruise() * laneFactor;
+            }
+            o.x = laneX(lane);
+            o.y = -o.h * 2;
+            obs.add(o);
+        }
+
+        private void spawnStar() {
+            int lane = pickLane(false);
+            if (lane < 0) return;
+            Ob s = new Ob(); s.kind = STAR; s.lane = lane; s.w = s.h = Ui.dp(24); s.x = laneX(lane); s.y = -40; s.speed = 0;
+            obs.add(s);
+        }
+
+        private void spawnTree() {
+            Ob s = new Ob(); s.kind = rnd.nextBoolean() ? TREE : BUSH; s.variant = rnd.nextInt(3);
+            s.w = Ui.dp(s.kind == TREE ? 44 : 34); s.h = s.w; s.speed = 0;
+            float side = rnd.nextBoolean() ? -1 : 1;
+            s.x = roadCenter + side * (roadW / 2 + Ui.dp(24) + rnd.nextFloat() * (w() / 2 - roadW / 2 - Ui.dp(66)));
+            if (Math.abs(s.x - roadCenter) > roadW / 2 + Ui.dp(20)) { s.y = -s.h * 2; obs.add(s); }
+        }
+
+        private void stepSparks() {
+            for (int i = sparks.size() - 1; i >= 0; i--) { Spark sp = sparks.get(i); sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.3f; if (--sp.life <= 0) sparks.remove(i); }
+        }
 
         /** True when a lane has no road object in the vertical band [y0, y1]. */
         private boolean laneClear(int lane, float y0, float y1) {
@@ -188,75 +284,6 @@ public final class GameActivity extends Activity {
             for (int l = 0; l < 3; l++) if (laneClear(l, anywhere ? -600 : -200, anywhere ? getHeight() + 200 : Ui.dp(40))) free.add(l);
             if (free.isEmpty()) return -1;
             return free.get(rnd.nextInt(free.size()));
-        }
-
-        private void step() {
-            ticks++;
-            speed = playerSpeed();
-            dist += speed * 0.6f;
-            carX += (targetX - carX) * car.grip * 1.6f;
-            float half = Ui.dp(car.width / 2 + 2);
-            if (carX < roadCenter - roadW / 2 + half) carX = roadCenter - roadW / 2 + half;
-            if (carX > roadCenter + roadW / 2 - half) carX = roadCenter + roadW / 2 - half;
-            long now = System.currentTimeMillis();
-            float scroll = speed * 2.2f;
-            for (int i = obs.size() - 1; i >= 0; i--) {
-                Ob o = obs.get(i);
-                o.y += scroll - o.speed * 2.2f;
-                if (o.y > getHeight() + 140 || o.y < -500) { obs.remove(i); continue; }
-                if (o.kind == STAR) {
-                    if (Math.hypot(o.x - carX, o.y - carY()) < Ui.dp(26)) {
-                        stars++; vibrate(getContext(), 15); obs.remove(i);
-                        for (int k = 0; k < 10; k++) sparks.add(new Spark(o.x, o.y, (rnd.nextFloat() - 0.5f) * 8, (rnd.nextFloat() - 0.5f) * 8, 14));
-                    }
-                    continue;
-                }
-                if (o.kind >= TREE) continue;
-                float cw = Ui.dp(car.width) * 0.36f, ch = Ui.dp(car.length) * 0.40f;
-                if (Math.abs(o.x - carX) < cw + o.w / 2 && Math.abs(o.y - carY()) < ch + o.h / 2) {
-                    crashed = true; crashAt = now; vibrate(getContext(), 380);
-                    for (int k = 0; k < 18; k++) sparks.add(new Spark(o.x, o.y, (rnd.nextFloat() - 0.5f) * 14, (rnd.nextFloat() - 0.5f) * 14, 22));
-                    break;
-                }
-            }
-            // traffic and rocks: spawn only into a clear lane so nothing ever overlaps
-            if (now - lastSpawn > Math.max(600, 1400 - speed * 50)) {
-                lastSpawn = now;
-                int k = rnd.nextInt(10);
-                int kind = k < 2 ? ROCK : k < 4 ? BIKE : k < 8 ? CAR_OB : BUS;
-                int lane = pickLane(kind == ROCK);
-                if (lane >= 0) {
-                    Ob o = new Ob();
-                    o.kind = kind; o.lane = lane;
-                    float laneFactor = LANE_SPEED[lane];
-                    switch (kind) {
-                        case ROCK: o.w = Ui.dp(30); o.h = o.w; o.speed = 0; break;
-                        case BIKE: o.w = Ui.dp(12); o.h = Ui.dp(26); o.speed = speed * laneFactor; break;
-                        case CAR_OB: Car c = CARS[rnd.nextInt(CARS.length)]; o.variant = rnd.nextInt(CARS.length); o.w = Ui.dp(c.width); o.h = Ui.dp(c.length); o.speed = speed * laneFactor; break;
-                        default: o.w = Ui.dp(34); o.h = Ui.dp(78); o.speed = speed * laneFactor;
-                    }
-                    o.x = laneX(lane);
-                    o.y = -o.h * 2;
-                    obs.add(o);
-                }
-            }
-            if (now - lastStar > 2400) {
-                lastStar = now;
-                int lane = pickLane(false);
-                if (lane >= 0) {
-                    Ob s = new Ob(); s.kind = STAR; s.lane = lane; s.w = s.h = Ui.dp(24); s.x = laneX(lane); s.y = -40; s.speed = speed * LANE_SPEED[lane];
-                    obs.add(s);
-                }
-            }
-            if (now - lastTree > 240) {
-                lastTree = now;
-                Ob s = new Ob(); s.kind = rnd.nextBoolean() ? TREE : BUSH; s.variant = rnd.nextInt(3);
-                s.w = Ui.dp(s.kind == TREE ? 44 : 34); s.h = s.w; s.speed = 0;
-                float side = rnd.nextBoolean() ? -1 : 1;
-                s.x = roadCenter + side * (roadW / 2 + Ui.dp(24) + rnd.nextFloat() * (w() / 2 - roadW / 2 - Ui.dp(66)));
-                if (Math.abs(s.x - roadCenter) > roadW / 2 + Ui.dp(20)) { s.y = -s.h * 2; obs.add(s); }
-            }
-            for (int i = sparks.size() - 1; i >= 0; i--) { Spark sp = sparks.get(i); sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.3f; if (--sp.life <= 0) sparks.remove(i); }
         }
 
         private float w() { return getWidth(); }
@@ -275,7 +302,7 @@ public final class GameActivity extends Activity {
             c.drawRect(roadCenter - roadW / 2, 0, roadCenter - roadW / 2 + Ui.dp(4), h, p);
             c.drawRect(roadCenter + roadW / 2 - Ui.dp(4), 0, roadCenter + roadW / 2, h, p);
             p.setColor(0xFFE6DFCC);
-            float dashH = Ui.dp(30), gap = Ui.dp(28), off = (ticks * speed * 2.2f) % (dashH + gap);
+            float dashH = Ui.dp(30), gap = Ui.dp(28), off = travel % (dashH + gap);
             for (int lane = 0; lane < 2; lane++) {
                 float lx = roadCenter - roadW / 2 + roadW * (lane + 1) / 3f;
                 for (float y = -dashH + off; y < h; y += dashH + gap) c.drawRoundRect(lx - Ui.dp(2), y, lx + Ui.dp(2), y + dashH, 2, 2, p);
@@ -430,13 +457,12 @@ public final class GameActivity extends Activity {
         }
 
         private void drawCrash(Canvas c, int w, int h, Theme t) {
-            p.setColor(0x99000000); c.drawRect(0, 0, w, h, p);
-            p.setColor(0xFFF4F1DE); p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Ui.SERIF); p.setTextSize(sp(36)); c.drawText("Crashed!", w / 2f, h / 2f - Ui.dp(30), p);
-            p.setTypeface(Ui.REGULAR); p.setTextSize(sp(16));
-            c.drawText("You drove " + distText() + "  ·  ★ " + stars, w / 2f, h / 2f + Ui.dp(10), p);
-            p.setTextSize(sp(14)); p.setColor(0xFFD4C4A8);
-            c.drawText("tap to choose a ride again", w / 2f, h / 2f + Ui.dp(44), p);
+            box(c, 0, h / 2f - dp(86), w, h / 2f + dp(86), alpha(0xFF0D1B2A, 0.9f), 0);
+            bigText(c, "Crashed!", w / 2f, h / 2f - dp(40), 30, 0xFFF4F1DE);
+            text(c, "You drove " + distText() + "  ·  ★ " + stars, w / 2f, h / 2f - dp(8), 15, 0xFFD4C4A8, false, Paint.Align.CENTER);
+            float bw = dp(200), bh = dp(50);
+            again.set(w / 2f - bw / 2f, h / 2f + dp(14), w / 2f + bw / 2f, h / 2f + dp(14) + bh);
+            button(c, again, "Play again", 0xFFF4F1DE, 0xFF0D1B2A, 15);
         }
 
         static int lighten(int c, float f) { return Ui.blend(c, 0xFFFFFFFF, f); }

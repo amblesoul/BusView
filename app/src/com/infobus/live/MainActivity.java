@@ -303,6 +303,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         bcStatus = Ui.text(this, "", 12, Ui.MEDIUM, t.green);
         bcWarn = Ui.text(this, "", 12, Ui.MEDIUM, t.orange);
         bcWarn.setCompoundDrawablePadding(Ui.dp(6));
+        bcWarn.setVisibility(View.GONE);
         bcWarn.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_alert, t.orange, 14), null, null, null);
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, -2);
         p1.topMargin = Ui.dp(2);
@@ -465,10 +466,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         bcFill.setText(bus.capacity > 0 ? "Fill " + bus.fillPct + "% " + Widgets.fillEmoji(bus.fillPct) + " · " + bus.filling + " of " + bus.capacity + " seats" : "Fill not reported by this bus");
         double off = Model.distToRoute(r, bus.lat, bus.lon);
         String stale = Health.staleReason(bus);
-        if (bus.offline) bcWarn.setText("This bus is offline — no GPS signal right now");
-        else if (stale != null) bcWarn.setText("Might be offline: " + stale);
-        else if (off > 80) bcWarn.setText("Looks off its route (" + Math.round(off / 10.0) * 10 + " m from the line) — it may go offline");
-        else bcWarn.setText("");
+        String warning = bus.offline ? "This bus is offline — no GPS signal right now"
+                : stale != null ? "Might be offline: " + stale
+                : off > 80 ? "Looks off its route (" + Math.round(off / 10.0) * 10 + " m from the line) — it may go offline" : "";
+        bcWarn.setText(warning);
+        bcWarn.setVisibility(warning.isEmpty() ? View.GONE : View.VISIBLE);   // never an orphan ⚠ on an empty line
         List<Model.Station> fwd = new ArrayList<>(), bwd = new ArrayList<>();
         for (Model.Station x : st) (x.forward ? fwd : bwd).add(x);
         android.location.Location l = Loc.last(this);

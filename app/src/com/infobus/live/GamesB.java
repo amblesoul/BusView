@@ -14,13 +14,13 @@ final class GamesB {
     /** 2048: swipe to slide and merge; reach the target tile. */
     static final class G2048 implements MiniGame {
         int[][] b = new int[4][4];
-        int w, h, cell, gap, ox, score, target, best; float oy;
+        int w, h, cell, gap, ox, score, target, best, diff; float oy;
         boolean won, dead;
         float tx, ty;
         public String title() { return "2048"; }
         public String hint() { return "Swipe to slide · reach the target"; }
         public void start(int w, int h, int d) {
-            this.w = w; this.h = h; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) b[r][c] = 0;
+            this.w = w; this.h = h; diff = d; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) b[r][c] = 0;
             score = 0; won = false; dead = false; target = d == 0 ? 256 : d == 1 ? 512 : 2048;
             gap = dp(8); cell = (Math.min(w, h - dp(70) - top()) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2;
             float boardH = cell * 4 + gap * 3 + dp(16);
@@ -56,8 +56,9 @@ final class GamesB {
         }
         public boolean touch(MotionEvent e) {
             int a = e.getActionMasked();
+            if (over()) { if (a == MotionEvent.ACTION_DOWN && hitAgain(e.getX(), e.getY())) start(w, h, diff); return true; }
             if (a == MotionEvent.ACTION_DOWN) { tx = e.getX(); ty = e.getY(); }
-            if (a == MotionEvent.ACTION_UP && !over()) {
+            if (a == MotionEvent.ACTION_UP) {
                 float dx = e.getX() - tx, dy = e.getY() - ty;
                 if (Math.max(Math.abs(dx), Math.abs(dy)) < dp(24)) return true;
                 int dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
@@ -90,19 +91,19 @@ final class GamesB {
                     c.drawText(v + "", l + cell / 2f, tp + cell / 2f - (fm.ascent + fm.descent) / 2, p);
                 }
             }
-            if (over()) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, won ? "You win!" : "Game over", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, "tap ↻ to play again", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+            if (over()) gameOver(c, w, h, t, won ? "You win!" : "Game over", "Score " + score, "Play again");
         }
     }
 
     /** Pairs: flip two cards, keep the matches. */
     static final class Pairs implements MiniGame {
         static final String[] E = {"\uD83D\uDE8C", "\uD83D\uDE95", "\uD83D\uDEB2", "\uD83D\uDEF4", "\uD83D\uDE86", "\u2708\uFE0F", "\uD83D\uDE80", "\uD83D\uDEFB", "\uD83D\uDE9C", "\uD83D\uDEF5", "\uD83D\uDE82", "\u26F4\uFE0F"};
-        int pairs, cols, rows, cell, ox, oy, w, h, first = -1, second = -1, moves, found; long flipAt; boolean won;
+        int pairs, cols, rows, cell, ox, oy, w, h, first = -1, second = -1, moves, found, diff; long flipAt; boolean won;
         int[] deck; boolean[] matched;
         public String title() { return "Pairs"; }
         public String hint() { return "Flip two cards · match all pairs"; }
         public void start(int w, int h, int d) {
-            this.w = w; this.h = h; pairs = d == 0 ? 6 : d == 1 ? 8 : 12; cols = d == 2 ? 6 : 4; rows = pairs * 2 / cols;
+            this.w = w; this.h = h; diff = d; pairs = d == 0 ? 6 : d == 1 ? 8 : 12; cols = d == 2 ? 6 : 4; rows = pairs * 2 / cols;
             cell = Math.min((w - dp(24)) / cols, (h - dp(60)) / rows); ox = (w - cols * cell) / 2; oy = dp(40) + Math.max(0, (h - dp(40) - rows * cell) / 2);
             List<Integer> ids = new ArrayList<>(); for (int i = 0; i < pairs; i++) { ids.add(i); ids.add(i); } Collections.shuffle(ids, rnd);
             deck = new int[ids.size()]; for (int i = 0; i < deck.length; i++) deck[i] = ids.get(i);
@@ -114,7 +115,8 @@ final class GamesB {
             int i = r * cols + c; return i < deck.length ? i : -1;
         }
         public boolean touch(MotionEvent e) {
-            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || won || second >= 0) return true;
+            if (won) { if (e.getActionMasked() == MotionEvent.ACTION_DOWN && hitAgain(e.getX(), e.getY())) start(w, h, diff); return true; }
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN || second >= 0) return true;
             int i = cellAt(e.getX(), e.getY());
             if (i < 0 || matched[i] || i == first) return true;
             if (first < 0) { first = i; return true; }
@@ -140,7 +142,7 @@ final class GamesB {
                     c.drawText("?", l + (cell - dp(8)) / 2f, tp + (cell - dp(8)) * 0.66f, p);
                 }
             }
-            if (won) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, "Matched!", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, result() + " · tap ↻ to retry", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
+            if (won) gameOver(c, w, h, t, "Matched!", result(), "Play again");
         }
     }
 
@@ -191,7 +193,7 @@ final class GamesB {
         }
         public boolean touch(MotionEvent e) {
             if (e.getActionMasked() != MotionEvent.ACTION_DOWN) return true;
-            if (result != 0) { start(w, h, diff); return true; }
+            if (result != 0) { if (hitAgain(e.getX(), e.getY())) start(w, h, diff); return true; }
             int c = (int) ((e.getX() - ox) / cell), r = (int) ((e.getY() - oy) / cell);
             if (c < 0 || r < 0 || c > 2 || r > 2) return true;
             int i = r * 3 + c; if (b[i] != ' ') return true;
@@ -210,7 +212,8 @@ final class GamesB {
                 if (b[i] == 'X') { p.setColor(0xFFB07D4B); c.drawLine(cx - r, cy - r, cx + r, cy + r, p); c.drawLine(cx + r, cy - r, cx - r, cy + r, p); }
                 if (b[i] == 'O') { p.setColor(0xFF415A77); p.setStyle(Paint.Style.STROKE); c.drawCircle(cx, cy, r, p); p.setStyle(Paint.Style.FILL); }
             }
-            text(c, over() ? result() + " · tap to play again" : "your move", dp(18), dp(28), 14, t.onSurfaceVariant, false, Paint.Align.LEFT);
+            text(c, over() ? "" : "your move", dp(18), dp(28), 14, t.onSurfaceVariant, false, Paint.Align.LEFT);
+            if (over()) gameOver(c, w, h, t, result(), result() == "Draw" ? "A fair fight" : null, "Play again");
         }
     }
 

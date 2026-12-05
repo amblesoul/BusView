@@ -58,6 +58,30 @@ interface MiniGame {
 
         static boolean inside(RectF b, float x, float y) { return b.contains(x, y); }
 
+        static final RectF again = new RectF();
+
+        /** Trims a line to a pixel width with an ellipsis. */
+        static String fit(String s, float maxWidth, float sp) {
+            p.setTextSize(sp * android.content.res.Resources.getSystem().getDisplayMetrics().scaledDensity);
+            if (p.measureText(s) <= maxWidth) return s;
+            String ell = "…";
+            int n = s.length();
+            while (n > 0 && p.measureText(s.substring(0, n) + ell) > maxWidth) n--;
+            return s.substring(0, n) + ell;
+        }
+
+        static boolean hitAgain(float x, float y) { return again.contains(x, y); }
+
+        /** Shared game-over panel: dark band, heading, result line and a real "Play again" button under the heading. */
+        static void gameOver(Canvas c, float w, float h, Theme t, String heading, String result, String label) {
+            box(c, 0, h / 2f - dp(86), w, h / 2f + dp(86), alpha(0xFF0D1B2A, 0.9f), 0);
+            bigText(c, heading, w / 2f, h / 2f - dp(40), 30, 0xFFF4F1DE);
+            if (result != null) text(c, result, w / 2f, h / 2f - dp(8), 15, 0xFFD4C4A8, false, Paint.Align.CENTER);
+            float bw = dp(200), bh = dp(50);
+            again.set(w / 2f - bw / 2f, h / 2f + dp(14), w / 2f + bw / 2f, h / 2f + dp(14) + bh);
+            button(c, again, label, 0xFFF4F1DE, 0xFF0D1B2A, 15);
+        }
+
         static int alpha(int color, float a) { return Ui.withAlpha(color, a); }
     }
 }

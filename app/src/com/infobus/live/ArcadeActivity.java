@@ -21,8 +21,8 @@ import static com.infobus.live.MiniGame.G.*;
 
 /** The arcade hub: eleven mini games with an Easy / Medium / Hard selector. */
 public final class ArcadeActivity extends Activity {
-    static final String[] NAMES = {"Car Drive", "Snake", "2048", "Flappy", "Dino Run", "Minesweeper", "Sudoku", "Tic-Tac-Toe", "Pairs", "Dots & Boxes", "Bricks"};
-    static final String[] ICONS = {"\uD83D\uDE97", "\uD83D\uDC0D", "\uD83D\uDD22", "\uD83D\uDC24", "\uD83E\uDD96", "\uD83D\uDCA3", "\uD83E\uDDE9", "\u2B55", "\uD83C\uDCCF", "\uD83D\uDD32", "\uD83E\uDDF1"};
+    static final String[] NAMES = {"Car Drive", "Snake", "2048", "Flappy", "Minesweeper", "Sudoku", "Tic-Tac-Toe", "Pairs", "Dots & Boxes", "Bricks"};
+    static final String[] ICONS = {"\uD83D\uDE97", "\uD83D\uDC0D", "\uD83D\uDD22", "\uD83D\uDC24", "\uD83D\uDCA3", "\uD83E\uDDE9", "\u2B55", "\uD83C\uDCCF", "\uD83D\uDD32", "\uD83E\uDDF1"};
     static final String[] DIFF = {"Easy", "Medium", "Hard"};
 
     static MiniGame make(int i) {
@@ -30,13 +30,12 @@ public final class ArcadeActivity extends Activity {
             case 1: return new GamesA.Snake();
             case 2: return new GamesB.G2048();
             case 3: return new GamesA.Flappy();
-            case 4: return new GamesA.Dino();
-            case 5: return new GamesC.Minesweeper();
-            case 6: return new GamesC.Sudoku();
-            case 7: return new GamesB.TicTacToe();
-            case 8: return new GamesB.Pairs();
-            case 9: return new GamesC.DotsAndBoxes();
-            case 10: return new GamesA.Bricks();
+            case 4: return new GamesC.Minesweeper();
+            case 5: return new GamesC.Sudoku();
+            case 6: return new GamesB.TicTacToe();
+            case 7: return new GamesB.Pairs();
+            case 8: return new GamesC.DotsAndBoxes();
+            case 9: return new GamesA.Bricks();
             default: return null;
         }
     }
@@ -122,7 +121,7 @@ public final class ArcadeActivity extends Activity {
     }
 
     void open(int i) {
-        if (i == 0) { startActivity(new android.content.Intent(this, GameActivity.class)); return; }
+        if (i == 0) { startActivity(new android.content.Intent(this, GameActivity.class).putExtra("diff", difficulty)); return; }
         playing = true;
         PlayView play = new PlayView(this, make(i), difficulty);
         LiveMap live = new LiveMap(this);
@@ -177,10 +176,10 @@ public final class ArcadeActivity extends Activity {
             // HUD
             box(c, 0, 0, w, areaTop, t.surface, 0);
             text(c, game.title(), dp(18), padTop + dp(36), 22, t.onSurface, true, Paint.Align.LEFT);
-            text(c, DIFF[diff] + " · " + game.hint(), dp(18), padTop + dp(56), 11, t.onSurfaceVariant, false, Paint.Align.LEFT);
             float bs = dp(36), top = padTop + dp(16);
             back.set(w - dp(14) - bs, top, w - dp(14), top + bs);
             restart.set(back.left - dp(8) - bs, top, back.left - dp(8), top + bs);
+            text(c, fit(DIFF[diff] + " · " + game.hint(), restart.left - dp(12) - dp(18), 11), dp(18), padTop + dp(56), 11, t.onSurfaceVariant, false, Paint.Align.LEFT);
             box(c, 0, areaTop - 1, w, areaTop, t.outlineVariant, 0);
             button(c, restart, "\u21BB", t.surfaceVariant, t.onSurface, 18);
             button(c, back, "\u2715", t.surfaceVariant, t.onSurface, 18);

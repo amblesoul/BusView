@@ -214,19 +214,52 @@ public final class Dialogs {
         show(rb);
     }
 
-    /** About: developer info + social links with their brand icons. */
+    /** About: the developer beside the logo, the why, feedback buttons, socials and credits. */
     public static void about(final Activity a) {
+        Theme t = Theme.get();
         LinearLayout col = Ui.col(a);
-        col.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(12), Ui.dp(4));
+        col.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(2));
+
+        // logo beside the heading
+        LinearLayout head = Ui.row(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
         ImageView logo = new ImageView(a);
         logo.setImageResource(R.drawable.logo);
-        col.addView(logo, new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
-        TextView dev = Ui.text(a, "Developed by Azaan", 20, Ui.SERIF, Theme.get().onSurface);
-        col.addView(dev);
-        TextView line = Ui.text(a, "Kokshetau, Kazakhstan · follow me on", 12.5f, Ui.REGULAR, Theme.get().onSurfaceVariant);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.topMargin = Ui.dp(4); lp.bottomMargin = Ui.dp(6);
-        col.addView(line, lp);
+        head.addView(logo, new LinearLayout.LayoutParams(Ui.dp(76), Ui.dp(76)));
+        LinearLayout titles = Ui.col(a);
+        titles.addView(Ui.text(a, "Developed by Azaan", 21, Ui.SERIF, t.onSurface), new LinearLayout.LayoutParams(-2, -2));
+        TextView who = Ui.text(a, "for friends & fellow students", 13, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-2, -2); wp.topMargin = Ui.dp(2);
+        titles.addView(who, wp);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f); tp.leftMargin = Ui.dp(14);
+        head.addView(titles, tp);
+        col.addView(head);
+
+        TextView med = Ui.text(a, "\uD83E\uDE81 Medical student, interning at Shokan Ualikhanov Kokshetau University", 12.5f, Ui.REGULAR, t.onSurface);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2); mp.topMargin = Ui.dp(12);
+        col.addView(med, mp);
+        TextView place = Ui.text(a, "\uD83D\uDCCD Kokshetau, Kazakhstan", 12.5f, Ui.REGULAR, t.onSurface);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2); pp.topMargin = Ui.dp(3);
+        col.addView(place, pp);
+
+        TextView why = Ui.text(a, "I made BusView because the original app felt old and lacked the features I needed. BusView makes it quick to find your bus, see where it is right now, and know when it reaches you.", 12.5f, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(-2, -2); yp.topMargin = Ui.dp(12); yp.bottomMargin = Ui.dp(10);
+        col.addView(why, yp);
+
+        LinearLayout fb = Ui.row(a);
+        TextView bug = Ui.chip(a, "Report a bug", R.drawable.ic_alert);
+        bug.setBackground(Ui.rippleOver(Ui.outlined(t.surface, 15, t.outline, 1f), 15));
+        bug.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { report(a, "bug"); } });
+        TextView feat = Ui.chip(a, "Suggest a feature", R.drawable.ic_star_off);
+        feat.setBackground(Ui.rippleOver(Ui.outlined(t.surface, 15, t.outline, 1f), 15));
+        feat.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { report(a, "feature"); } });
+        LinearLayout.LayoutParams fcp = new LinearLayout.LayoutParams(-2, -2); fcp.rightMargin = Ui.dp(8);
+        fb.addView(bug, fcp); fb.addView(feat);
+        col.addView(fb);
+
+        TextView follow = Ui.text(a, "Follow me on", 10, Ui.MEDIUM, t.onSurfaceVariant);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2); fp.topMargin = Ui.dp(14); fp.bottomMargin = Ui.dp(2);
+        col.addView(follow, fp);
         for (final Object[] s : SOCIAL) {
             LinearLayout row = Ui.row(a);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -236,7 +269,7 @@ public final class Dialogs {
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
             row.addView(Ui.icon(a, R.drawable.ic_chevron, Theme.get().onSurfaceVariant, 16));
             row.setPadding(Ui.dp(4), Ui.dp(8), Ui.dp(4), Ui.dp(8));
-            row.setBackground(Ui.ripple(Theme.get().surface, 10));
+            row.setBackground(Ui.rippleOnly(12));   // invisible at rest, no uneven highlights between rows
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -245,11 +278,14 @@ public final class Dialogs {
             });
             col.addView(row);
         }
-        TextView data = Ui.text(a, "Live data © Infobus / KazInterSoft · Map © Esri · OpenStreetMap contributors", 11, Ui.REGULAR, Theme.get().onSurfaceVariant);
+        TextView data = Ui.text(a, "Live data © Infobus / KazInterSoft · Map © Esri · OpenStreetMap contributors", 11, Ui.REGULAR, t.onSurfaceVariant);
         LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(-2, -2);
         dp2.topMargin = Ui.dp(8);
         col.addView(data, dp2);
-        AlertDialog d = new AlertDialog.Builder(a).setCustomTitle(padded(a, Ui.text(a, "BusView", 21, Ui.SERIF, Theme.get().onSurface))).setView(col).setPositiveButton("OK", null).create();
+
+        ScrollView scroll = new ScrollView(a);
+        scroll.addView(col);
+        AlertDialog d = new AlertDialog.Builder(a).setCustomTitle(padded(a, Ui.text(a, "BusView", 21, Ui.SERIF, t.onSurface))).setView(scroll).setPositiveButton("OK", null).create();
         d.show();
         style(d);
     }
