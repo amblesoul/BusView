@@ -3,6 +3,7 @@ package com.infobus.live;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.infobus.live.logic.Config;
 
 /**
  * Tracks how long each bus has been off its route line or silent. A bus that is off-route for OFF_ROUTE_MIN
@@ -11,7 +12,8 @@ import java.util.Map;
  * bus card. All durations are measured on the device clock — server timestamps are only compared with themselves.
  */
 public final class Health {
-    public static final int OFF_ROUTE_MIN = 5, NO_MOVE_MIN = 10;
+    public static final int NO_MOVE_MIN = 10;
+    private static int offRouteMin() { return Config.offRouteMin(); }
     private static final double OFF_ROUTE_M = 80, MOVED_M = 15;
 
     private static final class State {
@@ -47,10 +49,10 @@ public final class Health {
         long now = System.currentTimeMillis();
         State s = states.get(b.id);
         if (s == null) return null;
-        if (s.offRouteSince > 0 && now - s.offRouteSince >= OFF_ROUTE_MIN * 60000L) {
+        if (s.offRouteSince > 0 && now - s.offRouteSince >= offRouteMin() * 60000L) {
             return "off its route for " + Math.round((now - s.offRouteSince) / 60000.0) + " min";
         }
-        if (now - s.serverChangedAt >= OFF_ROUTE_MIN * 60000L) {
+        if (now - s.serverChangedAt >= offRouteMin() * 60000L) {
             return "no GPS update for " + Math.round((now - s.serverChangedAt) / 60000.0) + " min";
         }
         if (now - s.lastMovedAt >= NO_MOVE_MIN * 60000L) {

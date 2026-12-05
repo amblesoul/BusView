@@ -2,6 +2,7 @@ package com.infobus.live;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import com.infobus.live.logic.Config;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -79,8 +80,8 @@ public final class Store {
     public void removeRecent(int id) { List<Integer> l = ints("recent"); l.remove(Integer.valueOf(id)); putInts("recent", l); }
 
     /** Report endpoint (Cloudflare Worker → GitHub issues); latest.json may update it. */
-    public String reportUrl() { return p.getString("reportUrl", Updates.REPORT_URL); }
-    public void setReportUrl(String v) { if (v != null && !v.isEmpty()) p.edit().putString("reportUrl", v).apply(); }
+    public String reportUrl() { return Config.reportUrl(); }
+    public void setReportUrl(String v) { if (v != null && !v.isEmpty()) p.edit().putString("reportUrl", v).apply(); }   // cache only; Config.reportUrl() is authoritative
 
     /** Arcade difficulty: 0 easy, 1 medium, 2 hard. */
     public int arcadeDifficulty() { return p.getInt("arcadeDiff", 0); }

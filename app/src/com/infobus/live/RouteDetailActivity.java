@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
+import com.infobus.live.logic.Config;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -50,7 +51,7 @@ public final class RouteDetailActivity extends Activity {
         @Override public void run() {
             refreshLive();
             if (++tickCount % 2 == 0) loadPreds();
-            timer.postDelayed(this, 5000);
+            timer.postDelayed(this, Config.liveRefreshMs());
         }
     };
 
@@ -73,7 +74,7 @@ public final class RouteDetailActivity extends Activity {
         w.getDecorView().setSystemUiVisibility(flags);
         buildUi();
         load();
-        timer.postDelayed(tick, 5000);
+        timer.postDelayed(tick, Config.liveRefreshMs());
     }
 
     @Override protected void onResume() {

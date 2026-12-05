@@ -12,6 +12,7 @@ import android.graphics.Canvas;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
+import com.infobus.live.logic.Config;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -62,7 +63,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             if (p >= 0 && p < screens.length) screens[p].refresh();
             if (App.state.city != null && System.currentTimeMillis() - App.state.routesLoadedAt > 60000) loadRoutes(false);
             if (selectedBus != null) refreshBusCard();
-            timer.postDelayed(this, 5000);
+            timer.postDelayed(this, Config.liveRefreshMs());
         }
     };
 
@@ -77,7 +78,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         setupWindow();
         buildUi();
         setupCity();
-        timer.postDelayed(tick, 5000);
+        timer.postDelayed(tick, Config.liveRefreshMs());
         if (!Loc.granted(this)) Loc.request(this);   // your position is always shown on the map
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 11);
@@ -799,7 +800,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             if (l != null) stops.addAll(l);
         }
         for (Integer rid : map.trackedRoutes()) if (!watched.contains(rid)) map.removeRoute(rid);   // deselected → gone at once
-        map.setMinorStops(stops, 1L << 15);   // stop dots appear once you zoom in
+        map.setMinorStops(stops, 1L << Config.stopDotsZoom());   // stop dots appear once you zoom in
         updateWalkLine();
     }
 

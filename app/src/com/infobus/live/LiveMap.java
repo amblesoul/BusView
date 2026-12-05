@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.widget.FrameLayout;
+import com.infobus.live.logic.Config;
 import java.util.List;
 
 /**
@@ -16,7 +17,7 @@ public final class LiveMap extends FrameLayout implements Live.Listener {
     private final MapView map;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
-        @Override public void run() { Live.refresh(false); onUpdate(); handler.postDelayed(this, 5000); }
+        @Override public void run() { Live.refresh(false); onUpdate(); handler.postDelayed(this, Config.liveRefreshMs()); }
     };
 
     public LiveMap(Context c) {
@@ -44,7 +45,7 @@ public final class LiveMap extends FrameLayout implements Live.Listener {
         Live.addListener(this);
         Live.refresh(true);
         onUpdate();
-        handler.postDelayed(tick, 5000);
+        handler.postDelayed(tick, Config.liveRefreshMs());
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -59,7 +60,7 @@ public final class LiveMap extends FrameLayout implements Live.Listener {
         Model.Bus focus = null;
         for (Model.Route r : routes) { List<Model.Bus> l = Live.busesFor(r.id); if (!l.isEmpty()) { focus = l.get(0); break; } }
         Location me = Loc.last(getContext());
-        if (focus != null) map.setCenter(focus.lat, focus.lon, 1L << 15);
+        if (focus != null) map.setCenter(focus.lat, focus.lon, 1L << Config.stopDotsZoom());
         else if (me != null) map.setCenter(me.getLatitude(), me.getLongitude(), 1L << 14);
         else if (App.state.city != null && App.state.city.located) map.setCenter(App.state.city.lat, App.state.city.lon, 1L << App.state.city.zoom);
         if (me != null) map.setUserLocation(me.getLatitude(), me.getLongitude());

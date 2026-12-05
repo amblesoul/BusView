@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import com.infobus.live.logic.Config;
 import java.util.Set;
 
 /** Shared live bus feed for the maps: favorites + recent (+ pinned) routes, refreshed periodically. Offline buses are dropped. */
@@ -17,7 +18,7 @@ public final class Live {
     private static final Map<Integer, Long> stamps = new HashMap<>();
     private static final List<Integer> watching = new ArrayList<>();
     private static final List<Listener> listeners = new ArrayList<>();
-    private static final long STALE_MS = 4500;
+    private static long staleMs() { return Math.max(2500L, Config.liveRefreshMs() - 500L); }
 
     private Live() {}
 
@@ -53,7 +54,7 @@ public final class Live {
         for (int i = 0; i < watching.size(); i++) {
             final int rid = watching.get(i);
             Long st = stamps.get(rid);
-            if (!force && st != null && now - st < STALE_MS) continue;
+            if (!force && st != null && now - st < staleMs()) continue;
             stamps.put(rid, now);
             Api.buses(cid, rid, new Api.Cb() {
                 @Override public void done(Object res, Exception err) {

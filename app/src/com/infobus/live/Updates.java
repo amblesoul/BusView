@@ -15,6 +15,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import com.infobus.live.logic.Config;
 import org.json.JSONObject;
 import javax.net.ssl.HttpsURLConnection;
 import java.io.InputStream;
@@ -27,7 +28,7 @@ public final class Updates {
     public static final String PAGE_URL = "https://amblesoul.github.io/BusView/";
     public static final String ISSUES_URL = "https://github.com/amblesoul/BusView/issues";
     /** Fallback report endpoint; latest.json may override it with "reportUrl". */
-    public static final String REPORT_URL = "https://busview-report.azaan.workers.dev/report";
+    public static final String REPORT_URL = Config.DEFAULT_API + "/report";
 
     public static final class Release {
         public int versionCode;
@@ -67,7 +68,10 @@ public final class Updates {
                     r.notes = o.optString("notes");
                     r.apkUrl = o.optString("apkUrl");
                     r.reportUrl = o.optString("reportUrl");
-                    if (!r.reportUrl.isEmpty()) App.store.setReportUrl(r.reportUrl);
+                    Config.apply(o.toString());                       // remote config: numbers, URLs and flags we can change without an update
+                    r.reportUrl = Config.reportUrl();
+                    App.store.setReportUrl(r.reportUrl);
+                    android.util.Log.i("BusViewConfig", "Config applied: liveRefreshMs=" + Config.liveRefreshMs() + " staleMin=" + Config.staleMin() + " offRouteMin=" + Config.offRouteMin() + " friends=" + Config.friends() + " api=" + Config.apiUrl());
                 } catch (Exception e) { err = e; }
                 final Exception failure = err;
                 App.main.post(new Runnable() {
