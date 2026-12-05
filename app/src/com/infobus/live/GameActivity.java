@@ -20,7 +20,7 @@ import java.util.Random;
  * Three lanes of traffic that never overlap (per-lane speeds, clear-lane spawning), collectible stars,
  * rocks, bikes, cars and buses; trees and bushes line the roadside; speed rises gently with distance.
  */
-public final class GameActivity extends Activity implements Live.Listener {
+public final class GameActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Theme.init(this);
@@ -33,50 +33,22 @@ public final class GameActivity extends Activity implements Live.Listener {
         v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
-                if (mini != null) {
-                    android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) mini.getLayoutParams();
-                    lp.topMargin = insets.getSystemWindowInsetTop() + Ui.dp(62);
-                    lp.rightMargin = Ui.dp(14);
-                    mini.setLayoutParams(lp);
-                }
+                placeMini(insets.getSystemWindowInsetTop());
                 return insets;
             }
         });
-        // small transparent live map (top-right): the routes you follow keep moving while you drive
-        mini = new MapView(this);
-        mini.interactive = false;
-        mini.showAttribution = true;
-        mini.attributionText = "© Esri · OSM";
-        mini.setBackground(Ui.rounded(Ui.withAlpha(Theme.get().surface, 0.72f), 16));
-        mini.setElevation(Ui.dp(3));
-        mini.setClipToOutline(true);
-        mini.setAlpha(0.92f);
-        root.addView(mini, new android.widget.FrameLayout.LayoutParams(Ui.dp(124), Ui.dp(124), Gravity.TOP | Gravity.END));
-        Live.addListener(this);
-        liveHandler.post(liveTick);
+        // small translucent live map (top-right): the routes you follow keep moving while you drive
+        mini = new LiveMap(this);
+        root.addView(mini, LiveMap.params(Ui.dp(62)));
     }
 
-    private MapView mini;
-    private final android.os.Handler liveHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable liveTick = new Runnable() {
-        @Override public void run() {
-            Live.refresh(false);
-            onUpdate();
-            liveHandler.postDelayed(this, 5000);
-        }
-    };
+    private LiveMap mini;
 
-    @Override protected void onDestroy() { liveHandler.removeCallbacks(liveTick); Live.removeListener(this); super.onDestroy(); }
-
-    @Override public void onUpdate() {
+    void placeMini(int insetTop) {
         if (mini == null) return;
-        java.util.List<Model.Route> routes = Live.watchedRoutes();
-        mini.setRoutes(routes);
-        Model.Bus focus = null;
-        for (Model.Route r : routes) { java.util.List<Model.Bus> l = Live.busesFor(r.id); if (!l.isEmpty()) { focus = l.get(0); break; } }
-        if (focus == null) { android.location.Location l = Loc.last(this); if (l != null) mini.setUserLocation(l.getLatitude(), l.getLongitude()); }
-        else { mini.setCenter(focus.lat, focus.lon, 1L << 15); }
-        for (Model.Route r : routes) mini.updateRoute(r.id, Live.busesFor(r.id));
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) mini.getLayoutParams();
+        lp.topMargin = insetTop + Ui.dp(62);
+        mini.setLayoutParams(lp);
     }
 
     static void vibrate(Context c, long ms) {
@@ -120,6 +92,7 @@ public final class GameActivity extends Activity implements Live.Listener {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF tmp = new RectF();
         private final Path star = new Path();
+        private final RectF back = new RectF(), restart = new RectF();
         private float carX, targetX, roadW, roadCenter, speed = 3.6f, dist;
         private int stars, ticks, padTop, padBottom;
         private boolean picked, crashed;
@@ -145,8 +118,12 @@ public final class GameActivity extends Activity implements Live.Listener {
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked();
             float x = e.getX(), y = e.getY();
-            float ex = getWidth() - Ui.dp(16) - Ui.dp(18), ey = padTop + Ui.dp(12) + Ui.dp(18);
-            if (Math.hypot(x - ex, y - ey) < Ui.dp(26)) { if (a == MotionEvent.ACTION_DOWN && getContext() instanceof Activity) ((Activity) getContext()).finish(); return true; }
+            float bs = Ui.dp(36), top = padTop + Ui.dp(16);
+            back.set(getWidth() - Ui.dp(14) - bs, top, getWidth() - Ui.dp(14), top + bs);
+            restart.set(back.left - Ui.dp(8) - bs, top, back.left - Ui.dp(8), top + bs);
+            float pad = Ui.dp(6);   // 36dp visual, 48dp touch target
+            if (a == MotionEvent.ACTION_DOWN && x >= back.left - pad && x <= back.right + pad && y >= back.top - pad && y <= back.bottom + pad) { if (getContext() instanceof Activity) ((Activity) getContext()).finish(); return true; }
+            if (a == MotionEvent.ACTION_DOWN && x >= restart.left - pad && x <= restart.right + pad && y >= restart.top - pad && y <= restart.bottom + pad) { picked = false; obs.clear(); sparks.clear(); return true; }
             if (!picked) {
                 if (a == MotionEvent.ACTION_DOWN) {
                     int i = pickAt(x, y);
@@ -407,6 +384,9 @@ public final class GameActivity extends Activity implements Live.Listener {
 
         private void drawHud(Canvas c, int w, int h, Theme t) {
             float top = padTop + Ui.dp(12);
+            float bs = Ui.dp(36), btop = padTop + Ui.dp(16);
+            back.set(w - Ui.dp(14) - bs, btop, w - Ui.dp(14), btop + bs);
+            restart.set(back.left - Ui.dp(8) - bs, btop, back.left - Ui.dp(8), btop + bs);
             String d = distText();
             p.setTypeface(Ui.MEDIUM); p.setTextSize(sp(16));
             float dw = p.measureText(d);
@@ -419,11 +399,9 @@ public final class GameActivity extends Activity implements Live.Listener {
             float sx = Ui.dp(26) + dw + Ui.dp(24);
             drawStar(c, sx, top + Ui.dp(18), Ui.dp(8), 0xFFFFD166, 1f);
             c.drawText(starText, sx + Ui.dp(6), top + Ui.dp(24), p);
-            float ex = w - Ui.dp(16) - Ui.dp(18), ey = top + Ui.dp(18);
-            p.setColor(0xAA0D1B2A); c.drawCircle(ex, ey, Ui.dp(18), p);
-            p.setColor(0xFFF4F1DE); p.setStrokeWidth(Ui.dp(2.4f)); p.setStrokeCap(Paint.Cap.ROUND);
-            c.drawLine(ex - Ui.dp(6), ey - Ui.dp(6), ex + Ui.dp(6), ey + Ui.dp(6), p);
-            c.drawLine(ex + Ui.dp(6), ey - Ui.dp(6), ex - Ui.dp(6), ey + Ui.dp(6), p);
+            // same ↻ / ✕ buttons as the arcade HUD
+            MiniGame.G.button(c, restart, "\u21BB", t.surfaceVariant, t.onSurface, 18);
+            MiniGame.G.button(c, back, "\u2715", t.surfaceVariant, t.onSurface, 18);
         }
 
         private void drawPicker(Canvas c, int w, int h, Theme t) {

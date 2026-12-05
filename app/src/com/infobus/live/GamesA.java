@@ -24,7 +24,7 @@ final class GamesA {
 
         public void start(int w, int h, int d) {
             this.w = w; this.h = h;
-            cols = 20; cell = w / cols; rows = Math.max(12, (h - dp(40)) / cell); ox = (w - cols * cell) / 2; oy = dp(20);
+            cols = 20; cell = w / cols; rows = Math.max(12, (h - dp(40) - top()) / cell); ox = (w - cols * cell) / 2; oy = dp(20) + top();
             wrap = d == 0; interval = d == 0 ? 230 : d == 1 ? 170 : 120; dir = nextDir = 1; score = 0; dead = false;
             body.clear(); int cy = rows / 2; for (int i = 0; i < 4; i++) body.add(new int[]{6 - i, cy});
             placeFood(); last = 0;
@@ -131,7 +131,7 @@ final class GamesA {
             p.setColor(0xFF0D1B2A); c.drawCircle(birdX + dp(5), y - dp(4), dp(3), p);
             p.setColor(0xFFE8710A); c.drawCircle(birdX + dp(12), y + dp(3), dp(4), p);
             bigText(c, score + "", w / 2f, dp(60), 40, t.onSurface);
-            if (!started) text(c, "tap to start", w / 2f, dp(100), 15, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            if (!started) text(c, "tap to start", w / 2f, h / 2f, 15, t.onSurfaceVariant, false, Paint.Align.CENTER);
             if (dead) bigText(c, "Game over", w / 2f, h / 2f, 30, t.onSurface);
         }
     }
@@ -167,7 +167,7 @@ final class GamesA {
             float dx = dp(60), dy = base + y;
             box(c, dx - dp(12), dy - dp(34), dx + dp(14), dy + dp(10), t.dark ? 0xFFF4F1DE : 0xFF0D1B2A, 8);
             box(c, dx + dp(2), dy - dp(30), dx + dp(14), dy - dp(20), t.dark ? 0xFF1B263B : 0xFFF4F1DE, 3);
-            text(c, (score / 10) + "", w - dp(20), dp(30), 18, t.onSurface, true, Paint.Align.RIGHT);
+            text(c, (score / 10) + "", dp(18), dp(30), 18, t.onSurface, true, Paint.Align.LEFT);
             if (dead) bigText(c, "Game over", w / 2f, h / 2f, 30, t.onSurface);
         }
     }
@@ -191,11 +191,12 @@ final class GamesA {
                 if (vy > 0 && by > h - dp(50) - dp(6) && by < h - dp(50) + dp(8) && Math.abs(bx - px) < pw / 2 + dp(6)) { vy = -Math.abs(vy); vx += (bx - px) / dp(40); }
                 if (by > h + dp(10)) { lives--; if (lives <= 0) dead = true; else { started = false; bx = px; by = h - dp(62); vx = 0; vy = 0; } }
                 for (int r = 0; r < rows; r++) for (int c2 = 0; c2 < cols; c2++) if (brick[r][c2]) {
-                    float l = dp(10) + c2 * (bw + dp(4)), tp = dp(40) + r * (bh + dp(4));
+                    float l = dp(10) + c2 * (bw + dp(4)), tp = brickTop() + r * (bh + dp(4));
                     if (bx > l && bx < l + bw && by > tp && by < tp + bh) { brick[r][c2] = false; score += 10; vy = -vy; boolean any = false; for (boolean[] row : brick) for (boolean b : row) if (b) any = true; if (!any) won = true; }
                 }
             }
         }
+        private float brickTop() { return dp(40) + top(); }
         public boolean touch(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_MOVE || e.getActionMasked() == MotionEvent.ACTION_DOWN) px = Math.max(pw / 2, Math.min(w - pw / 2, e.getX()));
             if (e.getActionMasked() == MotionEvent.ACTION_UP && !started && !dead && !won) { started = true; float sp = dp(5) / 2; vx = (rnd.nextBoolean() ? 1 : -1) * sp * 0.7f; vy = -sp; }
@@ -206,10 +207,10 @@ final class GamesA {
         public void draw(Canvas c, Theme t) {
             box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFEFEADB, 0);
             int[] cols4 = {0xFF6B2BD9, 0xFF1A73E8, 0xFF0B8043, 0xFFE8710A, 0xFFC2185B, 0xFF00897B, 0xFF5D4037};
-            for (int r = 0; r < rows; r++) for (int c2 = 0; c2 < cols; c2++) if (brick[r][c2]) box(c, dp(10) + c2 * (bw + dp(4)), dp(40) + r * (bh + dp(4)), dp(10) + c2 * (bw + dp(4)) + bw, dp(40) + r * (bh + dp(4)) + bh, cols4[r % cols4.length], 4);
+            for (int r = 0; r < rows; r++) for (int c2 = 0; c2 < cols; c2++) if (brick[r][c2]) box(c, dp(10) + c2 * (bw + dp(4)), brickTop() + r * (bh + dp(4)), dp(10) + c2 * (bw + dp(4)) + bw, brickTop() + r * (bh + dp(4)) + bh, cols4[r % cols4.length], 4);
             box(c, px - pw / 2, h - dp(50), px + pw / 2, h - dp(50) + ph, t.onSurface, 6);
             p.setColor(0xFFB07D4B); c.drawCircle(bx, by, dp(7), p);
-            text(c, "Score " + score + "   Lives " + lives, w / 2f, dp(28), 13, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            text(c, "Score " + score + "   Lives " + lives, dp(18), dp(30), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
             if (!started && !dead && !won) text(c, "tap to launch", w / 2f, h - dp(80), 14, t.onSurfaceVariant, false, Paint.Align.CENTER);
             if (dead) bigText(c, "Game over", w / 2f, h / 2f, 30, t.onSurface);
             if (won) bigText(c, "Cleared!", w / 2f, h / 2f, 30, t.onSurface);

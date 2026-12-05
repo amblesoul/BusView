@@ -22,7 +22,7 @@ final class GamesB {
         public void start(int w, int h, int d) {
             this.w = w; this.h = h; for (int r = 0; r < 4; r++) for (int c = 0; c < 4; c++) b[r][c] = 0;
             score = 0; won = false; dead = false; target = d == 0 ? 256 : d == 1 ? 512 : 2048;
-            gap = dp(8); cell = (Math.min(w, h - dp(70)) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2; oy = dp(60);
+            gap = dp(8); cell = (Math.min(w, h - dp(70) - top()) - dp(24) - gap * 3) / 4; ox = (w - (cell * 4 + gap * 3)) / 2; oy = dp(60) + top();
             spawn(); spawn();
         }
         void spawn() {
@@ -73,7 +73,7 @@ final class GamesB {
         }
         public void draw(Canvas c, Theme t) {
             box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
-            text(c, "Score " + score + "   Target " + target, w / 2f, dp(36), 14, t.onSurface, false, Paint.Align.CENTER);
+            text(c, "Score " + score + "   Target " + target, dp(18), dp(36), 14, t.onSurface, false, Paint.Align.LEFT);
             box(c, ox - dp(8), oy - dp(8), ox + cell * 4 + gap * 3 + dp(8), oy + cell * 4 + gap * 3 + dp(8), t.dark ? 0xFF1B263B : 0xFFD9D2BC, 14);
             for (int r = 0; r < 4; r++) for (int cc = 0; cc < 4; cc++) {
                 float l = ox + cc * (cell + gap), tp = oy + r * (cell + gap);
@@ -125,7 +125,7 @@ final class GamesB {
         public String result() { return "All pairs in " + moves + " moves"; }
         public void draw(Canvas c, Theme t) {
             box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
-            text(c, "Moves " + moves + "   Pairs " + found + "/" + pairs, w / 2f, dp(26), 13, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            text(c, "Moves " + moves + "   Pairs " + found + "/" + pairs, dp(18), dp(28), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
             for (int i = 0; i < deck.length; i++) {
                 int r = i / cols, cc = i % cols;
                 float l = ox + cc * cell + dp(4), tp = oy + r * cell + dp(4);
@@ -191,7 +191,7 @@ final class GamesB {
                 if (b[i] == 'X') { p.setColor(0xFFB07D4B); c.drawLine(cx - r, cy - r, cx + r, cy + r, p); c.drawLine(cx + r, cy - r, cx - r, cy + r, p); }
                 if (b[i] == 'O') { p.setColor(0xFF415A77); p.setStyle(Paint.Style.STROKE); c.drawCircle(cx, cy, r, p); p.setStyle(Paint.Style.FILL); }
             }
-            text(c, over() ? result() + " · tap to play again" : (diff == 0 ? "Easy" : diff == 1 ? "Medium" : "Unbeatable") + " · your move", w / 2f, dp(28), 14, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            text(c, over() ? result() + " · tap to play again" : (diff == 0 ? "Easy" : diff == 1 ? "Medium" : "Unbeatable") + " · your move", dp(18), dp(28), 14, t.onSurfaceVariant, false, Paint.Align.LEFT);
         }
     }
 

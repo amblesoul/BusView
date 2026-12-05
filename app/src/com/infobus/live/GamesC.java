@@ -21,7 +21,7 @@ final class GamesC {
             this.w = w; this.h = h; n = d == 0 ? 9 : d == 1 ? 12 : 16; mines = d == 0 ? 10 : d == 1 ? 24 : 48;
             mine = new boolean[n * n]; open = new boolean[n * n]; flag = new boolean[n * n]; num = new int[n * n];
             opened = 0; flags = 0; state = 0; placed = false;
-            cell = Math.min((w - dp(16)) / n, (h - dp(50)) / n); ox = (w - n * cell) / 2; oy = dp(36) + Math.max(0, (h - dp(36) - n * cell) / 2);
+            cell = Math.min((w - dp(16)) / n, (h - dp(50) - top()) / n); ox = (w - n * cell) / 2; oy = dp(36) + top() + Math.max(0, (h - dp(36) - top() - n * cell) / 2);
         }
         int idx(float x, float y) { int c = (int) ((x - ox) / cell), r = (int) ((y - oy) / cell); return (c < 0 || r < 0 || c >= n || r >= n) ? -1 : r * n + c; }
         List<Integer> around(int i) {
@@ -68,7 +68,7 @@ final class GamesC {
         static final int[] NC = {0xFF0D1B2A, 0xFF1A73E8, 0xFF0B8043, 0xFFC44E52, 0xFF6B2BD9, 0xFFB07D4B, 0xFF00897B, 0xFF1C1B1F, 0xFF5F6368};
         public void draw(Canvas c, Theme t) {
             box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
-            text(c, "Mines " + (mines - flags) + "   " + (state == 1 ? "Cleared!" : state == 2 ? "Boom!" : "opened " + opened), w / 2f, dp(24), 13, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            text(c, "Mines " + (mines - flags) + "   " + (state == 1 ? "Cleared!" : state == 2 ? "Boom!" : "opened " + opened), dp(18), dp(26), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
             for (int i = 0; i < n * n; i++) {
                 int r = i / n, cc = i % n; float l = ox + cc * cell, tp = oy + r * cell;
                 if (open[i]) {
@@ -102,7 +102,7 @@ final class GamesC {
             List<Integer> cells = new ArrayList<>(); for (int i = 0; i < 81; i++) cells.add(i); Collections.shuffle(cells, rnd);
             for (int r = 0; r < 9; r++) for (int c = 0; c < 9; c++) { cur[r][c] = sol[r][c]; given[r][c] = true; }
             for (int i = 0; i < blanks; i++) { int k = cells.get(i); cur[k / 9][k % 9] = 0; given[k / 9][k % 9] = false; }
-            cell = Math.min((w - dp(16)) / 9, (h - dp(110)) / 9); ox = (w - cell * 9) / 2; padH = dp(60); padTop = h - padH - dp(10); oy = dp(36) + Math.max(0, (padTop - dp(36) - cell * 9) / 2);   // centre the grid between the header and the pad
+            cell = Math.min((w - dp(16)) / 9, (h - dp(110) - top()) / 9); ox = (w - cell * 9) / 2; padH = dp(60); padTop = h - padH - dp(10); oy = dp(36) + top() + Math.max(0, (padTop - dp(36) - top() - cell * 9) / 2);   // centre the grid between the band and the pad
         }
         boolean conflict(int r, int c) {
             int v = cur[r][c]; if (v == 0) return false;
@@ -155,7 +155,7 @@ final class GamesC {
                 r.set(k % 5 * kw + dp(3), padTop + (k / 5) * kh + dp(3), k % 5 * kw + kw - dp(3), padTop + (k / 5 + 1) * kh - dp(3));
                 button(c, r, label, t.surfaceVariant, t.onSurface, 18);
             }
-            text(c, "Mistakes " + mistakes, w / 2f, dp(24), 13, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            text(c, "Mistakes " + mistakes, dp(18), dp(26), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
             if (won) { box(c, 0, h / 2f - dp(50), w, h / 2f + dp(50), alpha(0xFF0D1B2A, 0.85f), 0); bigText(c, "Solved!", w / 2f, h / 2f, 30, 0xFFF4F1DE); text(c, result() + " · tap ↻ for a new puzzle", w / 2f, h / 2f + dp(30), 14, 0xFFD4C4A8, false, Paint.Align.CENTER); }
         }
     }
@@ -165,7 +165,7 @@ final class GamesC {
         int n, w, h, cell, ox, oy, scoreYou, scoreAi, diff, turn; boolean[] H, V; int[] owner; boolean over;
         public String title() { return "Dots & Boxes"; }
         public String hint() { return "Tap a line · close a box to score and go again"; }
-        public void start(int w, int h, int d) { this.w = w; this.h = h; diff = d; n = d == 0 ? 4 : d == 1 ? 5 : 6; H = new boolean[n * (n - 1)]; V = new boolean[(n - 1) * n]; owner = new int[(n - 1) * (n - 1)]; for (int i = 0; i < owner.length; i++) owner[i] = -1; scoreYou = scoreAi = 0; turn = 0; over = false; cell = Math.min((w - dp(40)) / (n - 1), (h - dp(90)) / (n - 1)); ox = (w - cell * (n - 1)) / 2; oy = dp(50) + Math.max(0, (h - dp(50) - cell * (n - 1)) / 2); }
+        public void start(int w, int h, int d) { this.w = w; this.h = h; diff = d; n = d == 0 ? 4 : d == 1 ? 5 : 6; H = new boolean[n * (n - 1)]; V = new boolean[(n - 1) * n]; owner = new int[(n - 1) * (n - 1)]; for (int i = 0; i < owner.length; i++) owner[i] = -1; scoreYou = scoreAi = 0; turn = 0; over = false; cell = Math.min((w - dp(40)) / (n - 1), (h - dp(90) - top()) / (n - 1)); ox = (w - cell * (n - 1)) / 2; oy = dp(50) + top() + Math.max(0, (h - dp(50) - top() - cell * (n - 1)) / 2); }
         boolean h(int i, int j) { return H[i * (n - 1) + j]; }
         boolean v(int i, int j) { return V[i * n + j]; }
         void takeH(int i, int j, int who) { H[i * (n - 1) + j] = true; score(i, j, 0, who); }
@@ -226,7 +226,7 @@ final class GamesC {
         public String result() { return scoreYou > scoreAi ? "You win " + scoreYou + "–" + scoreAi : scoreAi > scoreYou ? "Phone wins " + scoreAi + "–" + scoreYou : "Draw " + scoreYou; }
         public void draw(Canvas c, Theme t) {
             box(c, 0, 0, w, h, t.dark ? 0xFF16202F : 0xFFF4F1DE, 0);
-            text(c, "You " + scoreYou + "   Phone " + scoreAi + "   " + (turn == 0 ? "your turn" : "phone…"), w / 2f, dp(26), 13, t.onSurfaceVariant, false, Paint.Align.CENTER);
+            text(c, "You " + scoreYou + "   Phone " + scoreAi + "   " + (turn == 0 ? "your turn" : "phone…"), dp(18), dp(28), 13, t.onSurfaceVariant, false, Paint.Align.LEFT);
             for (int r = 0; r < n - 1; r++) for (int cc = 0; cc < n - 1; cc++) if (owner[r * (n - 1) + cc] >= 0) box(c, ox + cc * cell + dp(3), oy + r * cell + dp(3), ox + (cc + 1) * cell - dp(3), oy + (r + 1) * cell - dp(3), owner[r * (n - 1) + cc] == 0 ? alpha(0xFF415A77, 0.35f) : alpha(0xFFB07D4B, 0.35f), 4);
             p.setStrokeWidth(dp(4)); p.setStrokeCap(Paint.Cap.ROUND);
             for (int i = 0; i < n; i++) for (int j = 0; j < n - 1; j++) if (h(i, j)) { p.setColor(0xFF0D1B2A); c.drawLine(ox + j * cell, oy + i * cell, ox + (j + 1) * cell, oy + i * cell, p); }

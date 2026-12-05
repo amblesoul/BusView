@@ -26,6 +26,9 @@ interface MiniGame {
         static final RectF r = new RectF();
 
         static int dp(float v) { return Ui.dp(v); }
+        /** Reserved band at the top of the game area (the live map sits there); games place their top content below it. */
+        static int topInsetDp = 0;
+        static int top() { return Ui.dp(topInsetDp); }
 
         static void box(Canvas c, float l, float t, float rr, float b, int color, float radiusDp) {
             p.setStyle(Paint.Style.FILL); p.setColor(color);

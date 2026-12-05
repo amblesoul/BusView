@@ -43,6 +43,7 @@ public final class ArcadeActivity extends Activity {
 
     int difficulty;
     TextView[] diffChips;
+    boolean playing;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -54,6 +55,7 @@ public final class ArcadeActivity extends Activity {
     }
 
     void showHub() {
+        playing = false;
         Theme t = Theme.get();
         ScrollView scroll = new ScrollView(this);
         LinearLayout col = Ui.col(this);
@@ -121,13 +123,21 @@ public final class ArcadeActivity extends Activity {
 
     void open(int i) {
         if (i == 0) { startActivity(new android.content.Intent(this, GameActivity.class)); return; }
-        setContentView(new PlayView(this, make(i), difficulty));
+        playing = true;
+        PlayView play = new PlayView(this, make(i), difficulty);
+        LiveMap live = new LiveMap(this);
+        play.map = live;
+        FrameLayout root = new FrameLayout(this);
+        root.addView(play, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(live, LiveMap.params(Ui.dp(74)));
+        setContentView(root);
     }
 
     /** Hosts one game below a small HUD (title, hint, restart, back). */
     static final class PlayView extends View {
         final MiniGame game; final int diff; int padTop, padBottom, areaTop;
         final RectF restart = new RectF(), back = new RectF();
+        LiveMap map;
         long t0 = System.currentTimeMillis();
 
         PlayView(Context c, MiniGame g, int d) {
@@ -135,13 +145,28 @@ public final class ArcadeActivity extends Activity {
             setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                     v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+                    placeMap();
                     if (getWidth() > 0) startGame();
                     return insets;
                 }
             });
         }
 
-        void startGame() { padTop = getPaddingTop(); areaTop = padTop + Ui.dp(64); game.start(getWidth(), getHeight() - areaTop - getPaddingBottom(), diff); }
+        /** The live map sits in a reserved band right under the HUD; games keep their boards below it. */
+        static final int BAND_DP = 136;
+
+        void placeMap() {
+            if (map == null) return;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) map.getLayoutParams();
+            lp.topMargin = getPaddingTop() + Ui.dp(74);
+            map.setLayoutParams(lp);
+        }
+
+        void startGame() {
+            padTop = getPaddingTop(); areaTop = padTop + Ui.dp(64);
+            MiniGame.G.topInsetDp = map != null ? BAND_DP : 0;
+            game.start(getWidth(), getHeight() - areaTop - getPaddingBottom(), diff);
+        }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) { startGame(); }
 
@@ -169,8 +194,9 @@ public final class ArcadeActivity extends Activity {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                if (back.contains(e.getX(), e.getY())) { ((Activity) getContext()).onBackPressed(); return true; }
-                if (restart.contains(e.getX(), e.getY())) { game.start(getWidth(), getHeight() - areaTop - getPaddingBottom(), diff); return true; }
+                float pad = dp(6);   // 36dp visual, 48dp touch target
+                if (e.getX() >= back.left - pad && e.getX() <= back.right + pad && e.getY() >= back.top - pad && e.getY() <= back.bottom + pad) { ((Activity) getContext()).onBackPressed(); return true; }
+                if (e.getX() >= restart.left - pad && e.getX() <= restart.right + pad && e.getY() >= restart.top - pad && e.getY() <= restart.bottom + pad) { game.start(getWidth(), getHeight() - areaTop - getPaddingBottom(), diff); return true; }
             }
             MotionEvent local = MotionEvent.obtain(e);
             local.offsetLocation(0, -areaTop);
@@ -181,9 +207,7 @@ public final class ArcadeActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (!(getContentView() instanceof PlayView)) { super.onBackPressed(); return; }
+        if (!playing) { super.onBackPressed(); return; }
         showHub();
     }
-
-    private View getContentView() { return ((FrameLayout) findViewById(android.R.id.content)).getChildAt(0); }
 }
