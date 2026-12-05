@@ -1,8 +1,8 @@
 {
-  "versionCode": 23,
-  "versionName": "0.11.2",
-  "notes": "Removes the parked location-sharing code from the app entirely for a clean, minimal install. Everything else stays: live buses, favorites, trip planner, arcade, crash reports and one-tap updates.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.2/BusView-0.11.2.apk",
+  "versionCode": 24,
+  "versionName": "0.11.3",
+  "notes": "Polish: full tab names (Favorites, Recent, All Buses, Trip) that no longer truncate, a bigger bottom card that is easier to drag up and down and collapses to just its handle, and a country picker that shows only real countries.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.3/BusView-0.11.3.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-05"
 }
