@@ -31,7 +31,7 @@ import java.util.Set;
  * between GPS updates. Zoom buttons are available for devices with quirky multi-touch.
  */
 public class MapView extends View {
-    public interface Listener { void onTap(double lat, double lon); void onBusTap(Model.Bus bus); void onStopTap(Model.Station stop); void onMapTapForTrip(double lat, double lon); }
+    public interface Listener { void onTap(double lat, double lon); void onBusTap(Model.Bus bus); void onStopTap(Model.Station stop); }
     public interface TouchNotify { void onStart(); void onEnd(); }
 
     public static final double MAX_SCALE = 1L << 19;
@@ -74,7 +74,7 @@ public class MapView extends View {
     private float pinchSpan0;
     private double pinchScale0, pinchWX, pinchWY;
     private long lastDoubleTapAt;
-    public boolean tripPlanningMode;
+   
     private long twoFingerDown;
     private float twoFingerX, twoFingerY;
     private boolean twoFingerTap;
@@ -144,10 +144,6 @@ public class MapView extends View {
                 if (pinching) return true;
                 long now = System.currentTimeMillis();
                 if (now - lastDoubleTapAt < 400) { zoomOut(); lastDoubleTapAt = 0; return true; }
-                if (tripPlanningMode && listener != null) {
-                    listener.onMapTapForTrip(toLat(e.getY()), toLon(e.getX()));
-                    return true;
-                }
                 handleTap(e.getX(), e.getY());
                 return true;
             }

@@ -185,9 +185,9 @@ public final class RouteMakerScreen extends Screen {
 
     @Override public void onShow() { isOnTripTab = true;
         loadStations();
-        if (TripPlan.pendingFromFill && TripPlan.from != null) {
-            TripPlan.pendingFromFill = false;
-            from = TripPlan.from;
+        if (false) {
+            
+            from = from;
             updateStops();
             if (host != null) host.toast("From: " + from.displayName() + " — now tap your destination on the map");
         }

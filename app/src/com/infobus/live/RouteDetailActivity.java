@@ -117,7 +117,6 @@ public final class RouteDetailActivity extends Activity {
         map.listener = new MapView.Listener() {
             @Override public void onTap(double lat, double lon) { map.selectedBusId = -1; map.invalidate(); }
             @Override public void onBusTap(Model.Bus bus) { selectBus(bus); }
-            @Override public void onMapTapForTrip(double lat, double lon) {}
             @Override public void onStopTap(Model.Station stop) { selectStop(stop, false); }
         };
 
