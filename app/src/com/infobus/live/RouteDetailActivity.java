@@ -2,6 +2,8 @@ package com.infobus.live;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.content.res.ColorStateList;
@@ -527,6 +529,13 @@ public final class RouteDetailActivity extends Activity {
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { selectStop(s, true); }
+            });
+            row.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) { cm.setPrimaryClip(android.content.ClipData.newPlainText("stop", s.displayName())); android.widget.Toast.makeText(RouteDetailActivity.this, "Copied: " + s.displayName(), android.widget.Toast.LENGTH_SHORT).show(); }
+                    return true;
+                }
             });
             TextView seq = Ui.text(this, String.valueOf(idx + 1), 11, Ui.MEDIUM, sel ? t.onPrimaryContainer : t.onSurfaceVariant);
             seq.setGravity(Gravity.CENTER);

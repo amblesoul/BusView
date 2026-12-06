@@ -148,19 +148,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         map = new MapView(this);
         map.minScale = 1 << 10;
         map.listener = new MapView.Listener() {
-            @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); if (TripPlan.active()) { TripPlan.cancel(); tripBanner.setVisibility(View.GONE); } }
+            @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); }
             @Override public void onMapTapForTrip(double lat, double lon) {}
             @Override public void onBusTap(Model.Bus bus) { hideStopCard(); showBus(bus); }
             @Override public void onStopTap(Model.Station stop) {
                 hideBusCard();
-                if (TripPlan.active()) {
-                    tripScreen.setDestinationStop(stop);
-                    TripPlan.cancel();
-                    tripBanner.setVisibility(View.GONE);
-                    pager.setPage(3, true);
-                    root.setExpanded(true, true);   // expand the sheet to show the results
-                    return;
-                }
                 showStop(stop);
             }
         };
@@ -439,6 +431,14 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     private void showStop(final Model.Station stop) {
         hideBusCard();
         showingStop = stop;
+        // long-press the stop title to copy its name
+        scTitle.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) { cm.setPrimaryClip(android.content.ClipData.newPlainText("stop", stop.displayName())); android.widget.Toast.makeText(MainActivity.this, "Copied: " + stop.displayName(), android.widget.Toast.LENGTH_SHORT).show(); }
+                return true;
+            }
+        });
         scTitle.setText(stop.displayName());
         scRoutes.setText("Routes: …");
         scArrivals.setText("Loading arrivals…");
@@ -466,24 +466,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         });
     }
 
-    private void startTripFromTap() {
-        if (showingStop == null) return;
-        tripScreen.startFromStop(showingStop);
-        pager.setPage(3, true);
-        hideStopCard();
-        root.setExpanded(false, true);   // minimise: map must be visible and tappable
-        root.postDelayed(new Runnable() { @Override public void run() {
-            if (tripBanner == null) return;
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) tripBanner.getLayoutParams();
-            lp.topMargin = pinned.getBottom() + Ui.dp(8);
-            lp.leftMargin = Ui.dp(8); lp.rightMargin = Ui.dp(8);
-            tripBanner.setLayoutParams(lp);
-            tripBanner.setVisibility(View.VISIBLE);
-        } }, 350);
-    }
-
     private Model.Station showingStop;
-    private LinearLayout tripBanner;
     private RouteMakerScreen tripScreen;
 
     private void hideStopCard() {
