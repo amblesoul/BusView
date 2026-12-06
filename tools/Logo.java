@@ -135,6 +135,9 @@ public class Logo {
                 p.moveTo(0.7, 0); p.lineTo(0, 0); p.lineTo(0, 1.6); p.lineTo(0.7, 1.6);
                 p.moveTo(0, 0.8); p.lineTo(0.6, 0.8);
                 break;
+            case 'L':
+                p.moveTo(0, 0); p.lineTo(0, 1.6); p.moveTo(0, 1.6); p.lineTo(0.55, 1.6);
+                break;
             case 'W':
                 p.moveTo(0, 0); p.lineTo(0.2, 1.6); p.lineTo(0.45, 0.7); p.lineTo(0.7, 1.6); p.lineTo(0.9, 0);
                 break;

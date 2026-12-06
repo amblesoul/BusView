@@ -288,7 +288,7 @@ public final class Dialogs {
             row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30)));
             LinearLayout names = Ui.col(a);
             names.addView(Ui.text(a, (String) s[0], 14, Ui.MEDIUM, t.onSurface));
-            names.addView(Ui.text(a, (String) s[3], 11, Ui.REGULAR, t.onSurfaceVariant));
+            names.addView(Ui.text(a, (String) s[4], 11, Ui.REGULAR, t.onSurfaceVariant));
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, -2, 1f); nlp.leftMargin = Ui.dp(12);
             row.addView(names, nlp);
             row.addView(Ui.icon(a, R.drawable.ic_chevron, t.onSurfaceVariant, 16));
