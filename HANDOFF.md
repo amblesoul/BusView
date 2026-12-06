@@ -1,0 +1,81 @@
+# BusView — Project Handoff
+
+## What this is
+
+BusView is an independent, map-first Android alternative to the official Infobus app (infobus.kz). It shows live buses in Kazakhstan, Russia and Ukraine on a minimal map. ~700 KB, no ads, no account, no frameworks — plain Java against the Android platform.
+
+- **Public repo (download hub):** https://github.com/amblesoul/BusView
+- **Website:** https://amblesoul.github.io/BusView/
+- **Developer:** Azaan — medical student at Shokan Ualikhanov Kokshetau University — https://amblesoul.com/
+
+## Current state
+
+- **Latest published release:** v0.12.9 (code 39)
+- **Phone installed:** build 40 (v0.12.10-dev, includes click-listener fix for trip planning)
+- **All known bugs fixed** except: Pages CDN sometimes lags behind releases (self-resolves)
+
+## How to build
+
+```bash
+MIN_SDK=21 VERSION_CODE=<N> VERSION_NAME="X.Y.Z" sh scripts/build-apk.sh app
+```
+
+Requires the Linux environment with OpenJDK 21, D8, aapt2, and android.jar (API 35) already installed.
+
+## How to release
+
+```bash
+GITHUB_TOKEN=<token> OWNER=amblesoul sh scripts/release.sh <code> <version> "release notes"
+```
+
+This: builds → publishes GitHub release with APK → updates site/latest.json → pushes site and code → auto-deletes old releases (only newest stays visible).
+
+## Architecture
+
+- `app/` — plain Java, no AndroidX. MinSdk 21, targetSdk 35.
+  - `MapView.java` — custom slippy map (Esri/OSM tiles, pinch, double-tap zoom, animated buses)
+  - `Arrivals.java` — geometry-based arriving/passed/offline (tested)
+  - `RouteMakerScreen.java` — Trip tab with searchable stop pickers
+  - `CrashReporter.java` — auto-files crash reports as GitHub issues
+  - `Updates.java` — one-tap in-app updates via DownloadManager
+  - `StopInfo.java` — stop info cards (routes serving, arrivals, nearby buses)
+  - `Geo.java` — bridges Android models to the pure-logic Arrivals engine
+  - `logic/` — testable pure-Java logic (G2048Core, Config, MiniJson, Crypto, Identity, CrashFormat, B64, Arrivals, FriendList)
+- `worker/` — Cloudflare Worker (free plan) filing bug reports/crashes as GitHub issues. Deployed at `busview-report.amble-soul-1.workers.dev/report`. Needs `GITHUB_TOKEN` secret.
+- `site/` — GitHub Pages site (README download hub). Served from repo root: `index.html`, `latest.json`, screenshots.
+- `scripts/` — `build-apk.sh`, `release.sh`, `deploy-worker.sh`
+
+## Key design decisions
+
+- **Arrivals logic**: direction from server `reverse` flag when available, else heading alignment with strict thresholds. Uncertain = never claim "arriving."
+- **Stops always tappable**: all-city-stations fallback when no routes watched.
+- **Trip planning**: Tap tab → minimise sheet → tap stops on map → fills From/To → auto-search.
+- **Offline**: Arcade games work offline. Live data needs internet. Map tiles cache locally.
+- **Size**: ~700 KB (no frameworks, no native code, no ad SDKs).
+
+## Pending / known issues
+
+- Google Play Protect may flag sideloaded builds that have `ACCESS_BACKGROUND_LOCATION` + `FOREGROUND_SERVICE_LOCATION` + `REQUEST_INSTALL_PACKAGES` as harmful. The Friends feature (which used these) is parked in `parked/friends/`. If you re-enable it, consider a Google Play listing to avoid the scanner flag.
+- Pages CDN occasionally lags behind releases (10-min cache). Not a bug — just wait.
+- Cloudflare token needs `D1: Edit` scope if you want to re-enable the D1-backed Friends feature.
+
+## Security notes
+
+- No API keys or tokens are committed to any repo.
+- Cloudflare Worker secret holds `GITHUB_TOKEN` (set via REST API, not wrangler).
+- Signing key: debug keystore on this phone (`~/.android/debug.keystore`). Backed up encrypted at `tools/out/fav/../ks` and password at `$HOME/.busview-keystore-password.txt`. **Back this up off-device before resetting the phone.**
+- Manifest: `allowBackup=false`, no cleartext traffic, only launcher activity exported.
+
+## Git repos
+
+- **Public** (`amblesoul/BusView`): README with screenshots, releases, issues, site. GitHub Pages serves from main branch root.
+- **Source** (`amblesoul/BusView-src`): deleted. Source lives in the public repo under `app/`.
+- Origin: `https://github.com/amblesoul/BusView.git` (branch: main)
+
+## API reference (infobus.kz)
+
+See `.harness/memory/infobus-live-api.md` for the full endpoint list and data shapes.
+
+## Credit
+
+Built on a phone using **Android Harness** (agentic coding environment) with **GLM (Z.ai)** — GLM 5.3 Flash and GLM 5.4.
