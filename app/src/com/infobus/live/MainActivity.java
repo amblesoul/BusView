@@ -149,6 +149,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         map.minScale = 1 << 10;
         map.listener = new MapView.Listener() {
             @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); if (TripPlan.active()) { TripPlan.cancel(); tripBanner.setVisibility(View.GONE); } }
+            @Override public void onMapTapForTrip(double lat, double lon) {}
             @Override public void onBusTap(Model.Bus bus) { hideStopCard(); showBus(bus); }
             @Override public void onStopTap(Model.Station stop) {
                 hideBusCard();

@@ -141,35 +141,45 @@ public final class RouteMakerScreen extends Screen {
         from = s; updateStops();
     }
 
-    /** Called from the map: fill the next empty From/To slot. */
-    public static void onMapStopTap(Model.Station s) {
-        if (me != null) me.onMapStopPicked(s);
+    /** Called from the map when the user taps anywhere: find nearest stop and fill From/To. */
+    public static void onMapTap(double lat, double lon) {
+        if (me == null) return;
+        me.onMapTapPicked(lat, lon);
     }
 
     /** True if Trip tab is open and waiting for map input. */
     public static boolean isPlanningFromMap() {
-        return me != null && me.isOnTripTab && (me.from == null || me.to == null);
+        return me != null && me.isOnTripTab;
     }
 
     boolean isOnTripTab;
 
     void setOnTripTab(boolean on) { isOnTripTab = on; }
 
+    void onMapTapPicked(double lat, double lon) {
+        Model.Station nearest = null;
+        double bd = Double.MAX_VALUE;
+        if (App.state.allStations != null) {
+            for (Model.Station st : App.state.allStations) {
+                if (st.lat == 0 && st.lon == 0) continue;
+                double d = Model.dist(lat, lon, st.lat, st.lon);
+                if (d < bd) { bd = d; nearest = st; }
+            }
+        }
+        if (nearest == null) return;
+        onMapStopPicked(nearest);
+    }
+
     void onMapStopPicked(Model.Station s) {
         if (from == null) {
             from = s;
             updateStops();
             if (host != null) host.toast("From: " + s.displayName() + " — now tap another stop");
-        } else if (to == null) {
+        } else {
             to = s;
             updateStops();
-            if (host != null) host.toast("To: " + s.displayName() + " — searching routes…");
+            if (host != null) host.toast("To: " + s.displayName() + " — finding routes…");
             find();
-        } else {
-            from = s;
-            to = null;
-            updateStops();
-            if (host != null) host.toast("From: " + s.displayName() + " — now tap another stop");
         }
     }
 
