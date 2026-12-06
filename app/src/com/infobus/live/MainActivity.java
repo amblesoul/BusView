@@ -148,11 +148,18 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         map = new MapView(this);
         map.minScale = 1 << 10;
         map.listener = new MapView.Listener() {
-            @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); }
+            @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); if (TripPlan.active()) { TripPlan.cancel(); tripBanner.setVisibility(View.GONE); } }
             @Override public void onBusTap(Model.Bus bus) { hideStopCard(); showBus(bus); }
             @Override public void onStopTap(Model.Station stop) {
                 hideBusCard();
-                if (TripPlan.active()) { RouteMakerScreen.setDestination(stop); pager.setPage(3, true); return; }
+                if (TripPlan.active()) {
+                    RouteMakerScreen.setDestination(stop);
+                    TripPlan.cancel();
+                    tripBanner.setVisibility(View.GONE);
+                    pager.setPage(3, true);
+                    root.setExpanded(true, true);   // expand the sheet to show the results
+                    return;
+                }
                 showStop(stop);
             }
         };
@@ -463,9 +470,19 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         RouteMakerScreen.startFrom(showingStop);
         pager.setPage(3, true);
         hideStopCard();
+        root.setExpanded(false, true);   // minimise: map must be visible and tappable
+        root.postDelayed(new Runnable() { @Override public void run() {
+            if (tripBanner == null) return;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) tripBanner.getLayoutParams();
+            lp.topMargin = pinned.getBottom() + Ui.dp(8);
+            lp.leftMargin = Ui.dp(8); lp.rightMargin = Ui.dp(8);
+            tripBanner.setLayoutParams(lp);
+            tripBanner.setVisibility(View.VISIBLE);
+        } }, 350);
     }
 
     private Model.Station showingStop;
+    private LinearLayout tripBanner;
 
     private void hideStopCard() {
         scToken++;

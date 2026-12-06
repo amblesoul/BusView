@@ -49,7 +49,6 @@ public class MapView extends View {
     private final List<Model.Station> stops = new ArrayList<>();
     private final Set<Integer> emphasized = new HashSet<>();
     private List<Model.Station> minorStops;
-    private double minorStopsMinScale = 1L << 15;
     private final Map<Long, BusPos> pos = new LinkedHashMap<>();
     private final Map<Long, Model.Bus> busById = new HashMap<>();
     private final Map<Integer, Integer> routeColors = new HashMap<>();
@@ -374,8 +373,8 @@ public class MapView extends View {
                 }
             }
         }
-        if (minorStops != null && scale >= minorStopsMinScale) {
-            Model.Station hitS = null; float bd = Ui.dp(14);
+        if (minorStops != null) {
+            Model.Station hitS = null; float bd = Ui.dp(20);
             for (Model.Station s : minorStops) {
                 float d = (float) Math.hypot(sx(s.lon) - x, sy(s.lat) - y);
                 if (d < bd) { bd = d; hitS = s; }
@@ -413,10 +412,9 @@ public class MapView extends View {
         invalidate();
     }
 
-    /** Secondary stops (e.g. every stop of the routes on the home map) drawn small when zoomed in. */
+    /** Secondary stops (every stop of the routes on the map, or all city stops) drawn small. Always tappable. */
     public void setMinorStops(List<Model.Station> ss, double minScale) {
         minorStops = ss;
-        minorStopsMinScale = minScale;
         invalidate();
     }
 
@@ -531,7 +529,7 @@ public class MapView extends View {
         }
 
         // secondary stops (home map when zoomed in)
-        if (minorStops != null && scale >= minorStopsMinScale) {
+        if (minorStops != null) {
             stopStroke.setStrokeWidth(1.5f * density);
             stopStroke.setColor(t.outline);
             float rr = Ui.dp(4);
