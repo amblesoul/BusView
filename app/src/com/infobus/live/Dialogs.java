@@ -247,10 +247,10 @@ public final class Dialogs {
         TextView med = Ui.text(a, "\uD83E\uDE7A Medical student, interning at Shokan Ualikhanov Kokshetau University", 12.5f, Ui.REGULAR, t.onSurface);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2); mp.topMargin = Ui.dp(12);
         col.addView(med, mp);
-        TextView place = Ui.text(a, "\uD83D\uDCCD Kokshetau, Kazakhstan", 12.5f, Ui.REGULAR, t.onSurface);
+        TextView place = Ui.text(a, "\uD83D\uDCCD Kazakhstan · Russia · Ukraine", 12.5f, Ui.REGULAR, t.onSurface);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2); pp.topMargin = Ui.dp(3);
         col.addView(place, pp);
-        TextView cov = Ui.text(a, "Live buses across \uD83C\uDDF0\uD83C\uDDF2 Kazakhstan · \uD83C\uDDF7\uD83C\uDDFA Russia · \uD83C\uDDFA\uD83C\uDDF2 Ukraine", 12, Ui.REGULAR, t.onSurfaceVariant);
+        TextView cov = Ui.text(a, "Kokshetau · Astana · Semey · Apatity-Kirovsk · Kremenchuk & more", 11.5f, Ui.REGULAR, t.onSurfaceVariant);
         LinearLayout.LayoutParams cvp = new LinearLayout.LayoutParams(-2, -2); cvp.topMargin = Ui.dp(6);
         col.addView(cov, cvp);
 
