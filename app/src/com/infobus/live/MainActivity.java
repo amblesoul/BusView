@@ -153,7 +153,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             @Override public void onStopTap(Model.Station stop) {
                 hideBusCard();
                 if (TripPlan.active()) {
-                    RouteMakerScreen.setDestination(stop);
+                    tripScreen.setDestinationStop(stop);
                     TripPlan.cancel();
                     tripBanner.setVisibility(View.GONE);
                     pager.setPage(3, true);
@@ -253,7 +253,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         sheet.addView(handle);
         pager = new SwipePager(this);
         screens = new Screen[pages];
-        screens[0] = new FavoritesScreen(this); screens[1] = new RecentScreen(this); screens[2] = new RoutesScreen(this); screens[3] = new RouteMakerScreen(this);
+        screens[0] = new FavoritesScreen(this); screens[1] = new RecentScreen(this); screens[2] = new RoutesScreen(this); screens[3] = (tripScreen = new RouteMakerScreen(this));
         for (Screen s : screens) { s.setHost(this); pager.addView(s, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); }
         pager.setOnPage(this);
         sheet.addView(pager, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -467,7 +467,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
     private void startTripFromTap() {
         if (showingStop == null) return;
-        RouteMakerScreen.startFrom(showingStop);
+        tripScreen.startFromStop(showingStop);
         pager.setPage(3, true);
         hideStopCard();
         root.setExpanded(false, true);   // minimise: map must be visible and tappable
@@ -483,6 +483,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
     private Model.Station showingStop;
     private LinearLayout tripBanner;
+    private RouteMakerScreen tripScreen;
 
     private void hideStopCard() {
         scToken++;
