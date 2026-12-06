@@ -85,7 +85,7 @@ The source code is kept in a private repository; this page is the official downl
 
 ## Compatibility
 
-Android 5.0 (Lollipop) and newer, any manufacturer, any chipset, with or without Google services. Location features need GPS; everything else works offline once the map tiles are cached.
+Android 5.0 (Lollipop) and newer — any manufacturer, any chipset (Snapdragon, MediaTek, Exynos, Unisoc…), with or without Google services. **Live bus data needs the internet**; the arcade games work offline, and map tiles you've already visited stay cached.
 
 ## Privacy
 
@@ -97,6 +97,7 @@ Your position never leaves your phone. Bus positions come from the operator; rep
 - **Map tiles**: © Esri (Light/Dark Gray Canvas) and © OpenStreetMap contributors.
 - **Fonts**: DM Serif Display and Poppins, SIL Open Font License 1.1.
 - **Built with** the Android SDK and Cloudflare Workers; icons are Material Symbols.
+- **Built on a phone**: designed, coded, tested and published entirely on Android Harness (an agentic coding environment that ships Android apps from the device), together with GLM (Z.ai) — GLM 5.3 Flash and GLM 5.4.
 
 BusView is an independent client and is not affiliated with KazInterSoft.
 

@@ -30,11 +30,12 @@ import java.util.Locale;
 public final class Dialogs {
     public interface StopCb { void onPick(Model.Station s); }
 
-    private static final Object[][] SOCIAL = {
-            {"Website", "https://amblesoul.com/", R.drawable.ic_website, false},
-            {"YouTube", "https://youtube.com/@amblesoul", R.drawable.ic_youtube, true},
-            {"Instagram", "https://www.instagram.com/amble.soul", R.drawable.ic_instagram, true},
-            {"LinkedIn", "https://www.linkedin.com/in/dr-azaan/", R.drawable.ic_linkedin, true},
+    /** icon res, url, drawable carries its own brand colors (never tint), subtitle shown under the name. */
+    private static final Object[][] LINKS = {
+            {"Website", "https://amblesoul.com/", R.drawable.ic_website, false, "My home on the web"},
+            {"YouTube", "https://youtube.com/@amblesoul", R.drawable.ic_youtube_brand, false, "Filmmaking, stories & showreels"},
+            {"Instagram", "https://www.instagram.com/amble.soul", R.drawable.ic_instagram_brand, false, "Behind the scenes & daily life"},
+            {"LinkedIn", "https://www.linkedin.com/in/dr-azaan/", R.drawable.ic_linkedin_brand, false, "My professional profile"},
     };
 
     private Dialogs() {}
@@ -249,6 +250,9 @@ public final class Dialogs {
         TextView place = Ui.text(a, "\uD83D\uDCCD Kokshetau, Kazakhstan", 12.5f, Ui.REGULAR, t.onSurface);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2); pp.topMargin = Ui.dp(3);
         col.addView(place, pp);
+        TextView cov = Ui.text(a, "Live buses across \uD83C\uDDF0\uD83C\uDDF2 Kazakhstan · \uD83C\uDDF7\uD83C\uDDFA Russia · \uD83C\uDDFA\uD83C\uDDF2 Ukraine", 12, Ui.REGULAR, t.onSurfaceVariant);
+        LinearLayout.LayoutParams cvp = new LinearLayout.LayoutParams(-2, -2); cvp.topMargin = Ui.dp(6);
+        col.addView(cov, cvp);
 
         TextView why = Ui.text(a, "I made BusView because the original app felt old and lacked the features I needed. BusView makes it quick to find your bus, see where it is right now, and know when it reaches you.", 12.5f, Ui.REGULAR, t.onSurfaceVariant);
         LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(-2, -2); yp.topMargin = Ui.dp(12); yp.bottomMargin = Ui.dp(10);
@@ -265,26 +269,29 @@ public final class Dialogs {
         fb.addView(bug, fcp); fb.addView(feat);
         col.addView(fb);
 
-        TextView follow = Ui.text(a, "Follow me on", 10, Ui.MEDIUM, t.onSurfaceVariant);
+        TextView follow = Ui.text(a, "FOLLOW ME", 10, Ui.MEDIUM, t.onSurfaceVariant);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2); fp.topMargin = Ui.dp(14); fp.bottomMargin = Ui.dp(2);
         col.addView(follow, fp);
-        for (final Object[] s : SOCIAL) {
+        for (final Object[] s : LINKS) {
             LinearLayout row = Ui.row(a);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            boolean tint = (Boolean) s[3];
-            ImageView ic = Ui.icon(a, (Integer) s[2], tint ? Theme.get().primary : 0, 20);   // the website favicon keeps its own brand colors
-            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
-            TextView name = Ui.text(a, (String) s[0], 13, Ui.MEDIUM, Theme.get().onSurface);
-            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-            row.addView(Ui.icon(a, R.drawable.ic_chevron, Theme.get().onSurfaceVariant, 16));
-            row.setPadding(Ui.dp(4), Ui.dp(8), Ui.dp(4), Ui.dp(8));
-            row.setBackground(Ui.rippleOnly(12));   // invisible at rest, no uneven highlights between rows
+            row.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
+            row.setBackground(Ui.rippleOnly(10));
             row.setClickable(true);
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse((String) s[1]))); } catch (Exception ignore) {}
                 }
             });
+            ImageView ic = new ImageView(a);
+            ic.setImageResource((Integer) s[2]);
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(30)));
+            LinearLayout names = Ui.col(a);
+            names.addView(Ui.text(a, (String) s[0], 14, Ui.MEDIUM, t.onSurface));
+            names.addView(Ui.text(a, (String) s[3], 11, Ui.REGULAR, t.onSurfaceVariant));
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, -2, 1f); nlp.leftMargin = Ui.dp(12);
+            row.addView(names, nlp);
+            row.addView(Ui.icon(a, R.drawable.ic_chevron, t.onSurfaceVariant, 16));
             col.addView(row);
         }
         TextView data = Ui.text(a, "Live data © Infobus / KazInterSoft · Map © Esri · OpenStreetMap contributors", 11, Ui.REGULAR, t.onSurfaceVariant);
