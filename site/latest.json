@@ -1,8 +1,8 @@
 {
-  "versionCode": 33,
-  "versionName": "0.12.2",
-  "notes": "Trip planning by tapping stops on the map. Tap a stop, choose 'Plan trip from here', minimise the sheet, tap your destination — BusView finds the bus or nearby alternatives. Bus stops are always tappable even with no routes selected. Double tap zooms in, triple tap zooms out.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.2/BusView-0.12.2.apk",
+  "versionCode": 34,
+  "versionName": "0.12.3",
+  "notes": "Fixes trip planning: tapping a stop and choosing 'Plan trip from here' now correctly pre-fills the From stop in the Trip tab.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.3/BusView-0.12.3.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-06"
 }
