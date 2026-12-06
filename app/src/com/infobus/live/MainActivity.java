@@ -854,6 +854,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             if (l != null) stops.addAll(l);
         }
         for (Integer rid : map.trackedRoutes()) if (!watched.contains(rid)) map.removeRoute(rid);   // deselected → gone at once
+        if (stops.isEmpty() && App.state.allStations != null) stops.addAll(App.state.allStations);   // stops always tappable
         map.setMinorStops(stops, 1L << Config.stopDotsZoom());   // stop dots appear once you zoom in
         updateWalkLine();
     }
