@@ -15,8 +15,6 @@ import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
-import android.os.Handler;
-import android.os.Looper;
 import android.widget.OverScroller;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -75,18 +73,8 @@ public class MapView extends View {
     private boolean pinching, suppressScroll;
     private float pinchSpan0;
     private double pinchScale0, pinchWX, pinchWY;
+    private long lastDoubleTapAt;
     private long twoFingerDown;
-    private int tapSeq;
-    private long lastTapAt;
-    private static final long TAP_GAP_MS = 350;
-    private float pendingTapX, pendingTapY;
-    private final Handler handler2 = new Handler(Looper.getMainLooper());
-    private final Runnable tapAction = new Runnable() {
-        @Override public void run() {
-            if (tapSeq == 1) handleTap(pendingTapX, pendingTapY);
-            tapSeq = 0;
-        }
-    };
     private float twoFingerX, twoFingerY;
     private boolean twoFingerTap;
 
@@ -150,25 +138,15 @@ public class MapView extends View {
                 return true;
             }
             @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) { if (pinching) return false; startFling(vx, vy); return true; }
-            @Override public boolean onSingleTapUp(MotionEvent e) {
-                if (!pinching) {
-                    long now = System.currentTimeMillis();
-                    if (now - lastTapAt < TAP_GAP_MS) tapSeq++; else tapSeq = 1;
-                    lastTapAt = now;
-                    handler2.removeCallbacks(tapAction);
-                    if (tapSeq == 1) {
-                        // single tap: let handleTap run, but wait briefly in case a second tap follows
-                        handler2.postDelayed(tapAction, TAP_GAP_MS);
-                        pendingTapX = e.getX(); pendingTapY = e.getY();
-                    } else if (tapSeq == 2) {
-                        zoomTo(Math.min(maxScale, scale * 2), e.getX(), e.getY());
-                    } else if (tapSeq >= 3) {
-                        zoomOut();
-                        tapSeq = 0;
-                    }
-                }
+            @Override public boolean onDoubleTap(MotionEvent e) { lastDoubleTapAt = System.currentTimeMillis(); zoomTo(Math.min(maxScale, scale * 2), e.getX(), e.getY()); return true; }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (pinching) return true;
+                long now = System.currentTimeMillis();
+                if (now - lastDoubleTapAt < 400) { zoomOut(); lastDoubleTapAt = 0; return true; }   // triple tap = zoom out
+                handleTap(e.getX(), e.getY());
                 return true;
             }
+            @Override public boolean onSingleTapUp(MotionEvent e) { return true; }
         });
         fling = new OverScroller(getContext());
     }
