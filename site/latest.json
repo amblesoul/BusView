@@ -1,8 +1,8 @@
 {
-  "versionCode": 38,
-  "versionName": "0.12.8",
-  "notes": "Trip planning, stop info cards, arcade, crash reports, one-tap updates.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.8/BusView-0.12.8.apk",
+  "versionCode": 39,
+  "versionName": "0.12.9",
+  "notes": "Simplifies trip planning: use the searchable stop picker in the Trip tab to set From and To stops. BusView finds the route or suggests nearby alternatives. Removed the unreliable map-tap planning feature.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.9/BusView-0.12.9.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-06"
 }
