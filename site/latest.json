@@ -1,8 +1,8 @@
 {
-  "versionCode": 36,
-  "versionName": "0.12.5",
-  "notes": "Trip planning fixes: tapping a stop shows the card with 'Plan trip from here' — tapping it switches to Trip with From pre-filled, minimises the map for you to tap your destination stop. Double tap zooms in, triple tap zooms out. Bus stops always tappable.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.5/BusView-0.12.5.apk",
+  "versionCode": 37,
+  "versionName": "0.12.6",
+  "notes": "Trip tab now minimises the sheet so you can tap stops on the map to plan your trip. Stop dots always visible. Brand social icons in About. Layout and comparison table polish.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.6/BusView-0.12.6.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-06"
 }
