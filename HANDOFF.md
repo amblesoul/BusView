@@ -11,8 +11,9 @@ BusView is an independent, map-first Android alternative to the official Infobus
 ## Current state
 
 - **Latest published release:** v0.12.11 (code 41) — https://github.com/amblesoul/BusView/releases/tag/v0.12.11
-- **Phone installed:** build 41 (v0.12.11-dev; identical code to the release). Map-tap trip planning complete and verified on device.
-- **All known bugs fixed.** Pages edge cache (10 min) can briefly serve the previous `latest.json` after a release; it self-resolves.
+- **Phone installed:** official v0.12.11 (code 41) — installed through the in-app updater itself during testing. Map-tap trip planning complete and verified on device.
+- **Pending release — v0.12.12 (code 42):** one-tap updater fix is committed but not released. Found on a fresh install on Android 15: after the APK downloaded, `UpdateInstall.ready()` only posted a notification, so without `POST_NOTIFICATIONS` nothing ever asked the user to install. Now it opens the installer directly while the app is visible, falls back to the notification in the background, retries on the next `onStart` if neither was possible, and skips the download when the verified APK is already on disk. Verified end to end (39 → Update now → system installer → 41, byte-identical APK). Run `release.sh 42 0.12.12 "…"`.
+- Known wrinkle (pre-existing, not fixed): `InstallActivity` uses `ACTION_VIEW`, so on devices with another APK handler installed (this phone has VirusTotal) Android shows an "Open with" chooser before the package installer. `ACTION_INSTALL_PACKAGE` or a `PackageInstaller` session would skip it.
 
 ## How to build
 

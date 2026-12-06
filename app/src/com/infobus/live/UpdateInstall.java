@@ -47,6 +47,9 @@ public final class UpdateInstall {
                     .setNegativeButton("Cancel", null).show();
             return;
         }
+        // Already downloaded (e.g. the user tapped Update again after "Later")? Go straight to the installer.
+        File have = new File(a.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName(version));
+        if (have.isFile() && signatureMatches(a, have)) { ready(a, have, "BusView " + version); return; }
         android.app.DownloadManager dm = (android.app.DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
         if (dm == null) return;
         android.app.DownloadManager.Request req = new android.app.DownloadManager.Request(Uri.parse(url))
@@ -102,13 +105,52 @@ public final class UpdateInstall {
             notify(c, "Update not installed", "The downloaded file is signed with a different key — please install from the website.", null);
             return;
         }
-        Intent open = new Intent(c, InstallActivity.class).putExtra("name", apk.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent pi = PendingIntent.getActivity(c, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        pendingInstall = apk.getName();
+        showInstaller(c);
+    }
+
+    /** True while MainActivity is started; MainActivity.onStart/onStop keep it current. */
+    private static volatile boolean foreground;
+    /** Update whose installer could not be shown yet (app in background without notification permission). */
+    private static String pendingInstall;
+
+    /** MainActivity is visible again: if an update is waiting, show its installer now. */
+    static void visible(boolean on) {
+        foreground = on;
+        if (on && pendingInstall != null && App.ctx != null) showInstaller(App.ctx);
+    }
+
+    /** Opens the installer right away while the app is visible (the usual case right after "Update now"); otherwise
+     *  asks via notification. If neither is possible (background, no POST_NOTIFICATIONS), the update stays pending and
+     *  MainActivity.onStart retries. Previously this only posted a notification, so on a fresh Android 13+ install the
+     *  APK downloaded and nothing ever happened. */
+    static void showInstaller(Context c) {
+        final String name = pendingInstall;
+        if (name == null) return;
+        if (foreground) {
+            Intent open = new Intent(c, InstallActivity.class).putExtra("name", name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { c.startActivity(open); consumed(c); return; } catch (Exception ignore) {}
+        }
+        if (!canNotify(c)) return;
+        PendingIntent pi = PendingIntent.getActivity(c, 2,
+                new Intent(c, InstallActivity.class).putExtra("name", name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         notify(c, "BusView update ready", "Tap to install", pi);
     }
 
+    /** The installer is being shown (or its notification was tapped): forget the pending update and drop its notification. */
+    static void consumed(Context c) {
+        pendingInstall = null;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(2);
+    }
+
+    static boolean canNotify(Context c) {
+        return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     private static void notify(Context c, String title, String text, PendingIntent pi) {
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        if (!canNotify(c)) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("updates", "BusView updates", NotificationManager.IMPORTANCE_DEFAULT));

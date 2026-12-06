@@ -8,6 +8,7 @@ import android.os.Bundle;
 public final class InstallActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        UpdateInstall.consumed(this);   // tapped the notification, or opened by showInstaller(): nothing left to show later
         String name = getIntent().getStringExtra("name");
         if (name != null) {
             Intent install = new Intent(Intent.ACTION_VIEW)

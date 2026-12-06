@@ -901,6 +901,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     private double userLat, userLon;
     private boolean hasUser;
 
+    @Override protected void onStart() { super.onStart(); UpdateInstall.visible(true); }
+    @Override protected void onStop() { UpdateInstall.visible(false); super.onStop(); }
+
     @Override protected void onResume() {
         super.onResume();
         Live.addListener(this);
