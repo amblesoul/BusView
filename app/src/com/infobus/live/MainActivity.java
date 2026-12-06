@@ -148,10 +148,21 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         map = new MapView(this);
         map.minScale = 1 << 10;
         map.listener = new MapView.Listener() {
-            @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); }
+            @Override public void onTap(double lat, double lon) {
+                hideBusCard(); hideStopCard();
+                if (tripScreen != null) tripScreen.cancelDestinationWait();   // empty map tap abandons a pending trip
+            }
             @Override public void onBusTap(Model.Bus bus) { hideStopCard(); showBus(bus); }
             @Override public void onStopTap(Model.Station stop) {
                 hideBusCard();
+                // Trip flow: the next stop tap after "Plan trip from here" is the destination.
+                if (tripScreen != null && tripScreen.takeDestinationTap(stop)) {
+                    hideStopCard();
+                    // Only bring the sheet back up once To is set; tapping the origin again keeps waiting,
+                    // and the map must stay visible so the user can pick a different stop.
+                    if (!tripScreen.isWaitingForDestination()) root.setExpanded(true, true);
+                    return;
+                }
                 showStop(stop);
             }
         };
@@ -404,6 +415,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         scPlan.setTextColor(t.primary);
         scPlan.setBackground(Ui.rippleOver(Ui.outlined(t.surface, 15, t.primary, 1f), 15));
         scPlan.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_route, t.primary, 14), null, null, null);
+        scPlan.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { startTripFromTap(); } });
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, -2);
         p1.topMargin = Ui.dp(3);
         card.addView(scTitle);
@@ -467,6 +479,15 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
     private Model.Station showingStop;
     private RouteMakerScreen tripScreen;
+
+    /** "Plan trip from here" on a stop card: fill From in the Trip tab, then collapse the sheet so the
+     *  user can tap a destination stop on the map (handled in MapView.Listener.onStopTap above). */
+    private void startTripFromTap() {
+        if (showingStop == null || tripScreen == null) return;
+        hideStopCard();
+        tripScreen.startFromStop(showingStop);
+        pager.setPage(3, true);   // onPage(3) collapses the sheet so the map is visible
+    }
 
     private void hideStopCard() {
         scToken++;
@@ -601,10 +622,9 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     @Override public void onPage(int i) {
         for (int c = 0; c < chips.length; c++) Ui.selectChip(chips[c], c == i);
         screens[i].onShow();
-        if (i == 3 && tripScreen != null) {   // Trip tab: minimise sheet so map is visible for stop taps
-            tripScreen.setOnTripTab(true);
-            root.setExpanded(false, true);
-        }
+        if (tripScreen == null) return;
+        if (i == 3) root.setExpanded(false, true);      // Trip tab: minimise sheet so the map is visible for stop taps
+        else tripScreen.cancelDestinationWait();         // leaving the Trip tab abandons a pending destination tap
     }
 
     @Override public void showPage(int index) { pager.setPage(index, true); }

@@ -18,10 +18,11 @@ public final class RouteMakerScreen extends Screen {
     private final LinearLayout results;
     private final TextView findBtn;
     private TextView fromRoutes, toRoutes;
-    private static RouteMakerScreen me;
     private final ProgressBar progress;
     private Model.Station from, to;
     private boolean stationsLoading;
+    /** True after "Plan trip from here" until the destination stop is tapped on the map (or the wait is cancelled). */
+    private boolean waitingForDestination;
 
     public RouteMakerScreen(Context c) {
         super(c);
@@ -68,6 +69,7 @@ public final class RouteMakerScreen extends Screen {
         swap.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Model.Station tmp = from; from = to; to = tmp;
+                waitingForDestination = false;
                 updateStops();
             }
         });
@@ -122,75 +124,42 @@ public final class RouteMakerScreen extends Screen {
         return b;
     }
 
-    /** Called from the map: sets To and runs the search. */
-    /** Sets the destination and immediately runs the search. */
-    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); me = this; }
-    @Override protected void onDetachedFromWindow() { me = null; super.onDetachedFromWindow(); }
+    // ---------- map-driven trip flow ----------
+    // MainActivity shows a stop card with "Plan trip from here". That calls startFromStop, which
+    // fills From and arms waitingForDestination. MainActivity.onStopTap then hands the next map stop
+    // tap to takeDestinationTap instead of opening another stop card. Empty map tap, leaving the
+    // Trip tab, the From/To pickers and the swap button all cancel the wait.
 
+    /** "Plan trip from here" on a stop card: set the origin and wait for a destination tap on the map. */
     public void startFromStop(Model.Station s) {
-        from = s; updateStops();
+        from = s; to = null;
+        waitingForDestination = true;
+        updateStops();
         if (host != null) host.toast("Now tap your destination on the map");
     }
 
-    /** Sets the destination stop and runs the search immediately. */
-    public void setDestinationStop(Model.Station s) {
+    /** True while we are waiting for the destination stop tap on the map. */
+    boolean isWaitingForDestination() { return waitingForDestination; }
+
+    /** A stop was tapped on the map. If we were waiting for a destination this consumes the tap
+     *  (fills To, runs the search) and returns true, so the caller must not open a stop card.
+     *  Tapping the origin stop again keeps waiting. Returns false when no trip is pending. */
+    boolean takeDestinationTap(Model.Station s) {
+        if (!waitingForDestination) return false;
+        if (from != null && s.id == from.id) {
+            if (host != null) host.toast("That's your starting stop — tap a different one");
+            return true;
+        }
+        waitingForDestination = false;
         to = s; updateStops(); find();
+        return true;
     }
 
-    void setFromStop(Model.Station s) {
-        from = s; updateStops();
-    }
+    /** Abandon a pending destination tap (empty map tap, left the Trip tab, used the pickers). From stays filled. */
+    void cancelDestinationWait() { waitingForDestination = false; }
 
-    /** Called from the map when the user taps anywhere: find nearest stop and fill From/To. */
-    public static void onMapTap(double lat, double lon) {
-        if (me == null) return;
-        me.onMapTapPicked(lat, lon);
-    }
-
-    /** True if Trip tab is open and waiting for map input. */
-    public static boolean isPlanningFromMap() {
-        return me != null && me.isOnTripTab;
-    }
-
-    boolean isOnTripTab;
-
-    void setOnTripTab(boolean on) { isOnTripTab = on; }
-
-    void onMapTapPicked(double lat, double lon) {
-        Model.Station nearest = null;
-        double bd = Double.MAX_VALUE;
-        if (App.state.allStations != null) {
-            for (Model.Station st : App.state.allStations) {
-                if (st.lat == 0 && st.lon == 0) continue;
-                double d = Model.dist(lat, lon, st.lat, st.lon);
-                if (d < bd) { bd = d; nearest = st; }
-            }
-        }
-        if (nearest == null) return;
-        onMapStopPicked(nearest);
-    }
-
-    void onMapStopPicked(Model.Station s) {
-        if (from == null) {
-            from = s;
-            updateStops();
-            if (host != null) host.toast("From: " + s.displayName() + " — now tap another stop");
-        } else {
-            to = s;
-            updateStops();
-            if (host != null) host.toast("To: " + s.displayName() + " — finding routes…");
-            find();
-        }
-    }
-
-    @Override public void onShow() { isOnTripTab = true;
+    @Override public void onShow() {
         loadStations();
-        if (false) {
-            
-            from = from;
-            updateStops();
-            if (host != null) host.toast("From: " + from.displayName() + " — now tap your destination on the map");
-        }
     }
 
     private void loadStations() {
@@ -219,6 +188,7 @@ public final class RouteMakerScreen extends Screen {
             @Override public void onPick(Model.Station s) {
                 if (s == null) return;
                 if (isFrom) from = s; else to = s;
+                waitingForDestination = false;
                 updateStops();
             }
         });

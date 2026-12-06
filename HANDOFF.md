@@ -11,7 +11,7 @@ BusView is an independent, map-first Android alternative to the official Infobus
 ## Current state
 
 - **Latest published release:** v0.12.9 (code 39)
-- **Phone installed:** build 40 (v0.12.10-dev, includes click-listener fix for trip planning)
+- **Phone installed:** build 41 (v0.12.11-dev) — map-tap trip planning complete and verified on device; **not yet released** (run `release.sh 41 0.12.11 "…"` when ready)
 - **All known bugs fixed** except: Pages CDN sometimes lags behind releases (self-resolves)
 
 ## How to build
@@ -35,7 +35,7 @@ This: builds → publishes GitHub release with APK → updates site/latest.json 
 - `app/` — plain Java, no AndroidX. MinSdk 21, targetSdk 35.
   - `MapView.java` — custom slippy map (Esri/OSM tiles, pinch, double-tap zoom, animated buses)
   - `Arrivals.java` — geometry-based arriving/passed/offline (tested)
-  - `RouteMakerScreen.java` — Trip tab with searchable stop pickers
+  - `RouteMakerScreen.java` — Trip tab: searchable stop pickers, plus the map-driven flow (`startFromStop` → `takeDestinationTap`, state in `waitingForDestination`)
   - `CrashReporter.java` — auto-files crash reports as GitHub issues
   - `Updates.java` — one-tap in-app updates via DownloadManager
   - `StopInfo.java` — stop info cards (routes serving, arrivals, nearby buses)
@@ -49,7 +49,7 @@ This: builds → publishes GitHub release with APK → updates site/latest.json 
 
 - **Arrivals logic**: direction from server `reverse` flag when available, else heading alignment with strict thresholds. Uncertain = never claim "arriving."
 - **Stops always tappable**: all-city-stations fallback when no routes watched.
-- **Trip planning**: Tap tab → minimise sheet → tap stops on map → fills From/To → auto-search.
+- **Trip planning**: tap a stop on the map → **Plan trip from here** on its card → sheet drops to peek, From is filled → tap a destination stop → To fills, search runs, sheet rises with results (direct routes or transfers). Tapping the origin again nudges you to pick another stop. An empty map tap, leaving the Trip tab, or using the From/To pickers cancels the pending destination tap. The Trip tab's own search pickers still work standalone.
 - **Offline**: Arcade games work offline. Live data needs internet. Map tiles cache locally.
 - **Size**: ~700 KB (no frameworks, no native code, no ad SDKs).
 
