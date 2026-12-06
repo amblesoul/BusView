@@ -8,7 +8,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/amblesoul/BusView?label=Download&style=flat-square)](https://github.com/amblesoul/BusView/releases/latest)
 ![Android 5.0+](https://img.shields.io/badge/Android-5.0%2B-3DDC84?style=flat-square)
-![~400 KB](https://img.shields.io/badge/size-~400%20KB-0D1B2A?style=flat-square)
+![~700 KB](https://img.shields.io/badge/size-~400%20KB-0D1B2A?style=flat-square)
 ![No ads · no account](https://img.shields.io/badge/no%20ads%20·%20no%20account-5F7A63?style=flat-square)
 
 [⬇ **Download the APK**](https://github.com/amblesoul/BusView/releases/latest) · [Website](https://amblesoul.github.io/BusView/) · [Report a bug](https://github.com/amblesoul/BusView/issues/new/choose)
@@ -50,6 +50,7 @@ I'm a student in Kokshetau and I take the bus every day. The official app works,
 - **Stop names in English.** English mode transliterates Cyrillic stop names; Русский and Қазақша keep the originals.
 - **Light, dark or system theme**, Material You colors on Android 12+, and a small arcade (tap the logo 7 times): Snake, 2048, Flappy, Minesweeper, Sudoku, Tic-Tac-Toe, Pairs, Dots & Boxes, Bricks and an endless driving game — each with Easy, Medium and Hard.
 - **Updates in one tap.** When a new version is out the app downloads it itself and hands over to Android's installer. Crash reports reach the developer automatically; bug reports and feature requests land as GitHub issues with your phone's details already filled in.
+- **~700 KB total.** No frameworks, no native code, no ad SDKs — small enough to download over mobile data without thinking about it. Compare with the official app at ~16 MB.
 
 ## How to use it
 
@@ -70,7 +71,7 @@ I'm a student in Kokshetau and I take the bus every day. The official app works,
 
 ## How it's built
 
-BusView has **no libraries and no frameworks** — plain Java against the Android platform (minSdk 21, targetSdk 35), built with `javac`, `d8` and `aapt2` on a phone. That is why it is ~400 KB and runs on any Android 5.0+ device, on any chipset (Snapdragon, MediaTek, Exynos, Unisoc…): the bytecode is architecture-independent and there is nothing native.
+BusView has **no libraries and no frameworks** — plain Java against the Android platform (minSdk 21, targetSdk 35), built with `javac`, `d8` and `aapt2` on a phone. That is why it is ~700 KB and runs on any Android 5.0+ device, on any chipset (Snapdragon, MediaTek, Exynos, Unisoc…): the bytecode is architecture-independent and there is nothing native.
 
 | Piece | What it is |
 |---|---|
