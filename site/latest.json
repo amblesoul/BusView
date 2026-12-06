@@ -1,8 +1,8 @@
 {
   "versionCode": 38,
-  "versionName": "0.12.7",
-  "notes": "Trip planning by tapping stops on the map — tap a stop, choose Plan trip from here, then tap another stop. BusView finds the route or nearby alternatives.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.7/BusView-0.12.7.apk",
+  "versionName": "0.12.8",
+  "notes": "Trip tab From/To now uses the searchable stop picker — long-press any stop name to copy it, then paste in the Trip form. Removed the unreliable tap-to-plan-trip feature. Fixed crashes in About and route detail.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.8/BusView-0.12.8.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-06"
 }
