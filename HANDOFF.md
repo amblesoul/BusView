@@ -10,10 +10,9 @@ BusView is an independent, map-first Android alternative to the official Infobus
 
 ## Current state
 
-- **Latest published release:** v0.12.9 (code 39)
-- **Phone installed:** build 41 (v0.12.11-dev) — map-tap trip planning complete and verified on device; **not yet released** (run `release.sh 41 0.12.11 "…"` when ready)
-- **All known bugs fixed** except: Pages CDN sometimes lags behind releases (self-resolves)
-- 🚨 **Live site / updater broken until the next release** — see *Git repos* below. Release v0.12.11 ASAP.
+- **Latest published release:** v0.12.11 (code 41) — https://github.com/amblesoul/BusView/releases/tag/v0.12.11
+- **Phone installed:** build 41 (v0.12.11-dev; identical code to the release). Map-tap trip planning complete and verified on device.
+- **All known bugs fixed.** Pages edge cache (10 min) can briefly serve the previous `latest.json` after a release; it self-resolves.
 
 ## How to build
 
@@ -70,9 +69,10 @@ This: builds → publishes GitHub release with APK → updates site/latest.json 
 ## Git repos
 
 - **Public** (`amblesoul/BusView`): README with screenshots, releases, issues, site. Source lives here under `app/`.
-- Origin: `https://github.com/amblesoul/BusView.git`. **Local working branch is `unified`** (no upstream); it is pushed to `origin/main` by `release.sh`. The local `main` branch is stale (v0.11.8) — never commit on it, never `git push origin main` from `unified` (that pushes the stale branch).
-- ⚠️ **Found Dec 6 evening (not yet fixed — needs GITHUB_TOKEN):** `release.sh` used to run `git push origin main`, a no-op from `unified`. So **v0.11.9 → v0.12.9 source never reached GitHub** (`origin/main` = v0.11.8, 27 commits behind), release tags v0.12.7–9 point at the v0.11.8 commit, and the live `latest.json` on amblesoul.github.io still says **v0.11.8 → whose APK was deleted (404)**. That means the website download button and the in-app updater are currently broken. This is **not** a Pages CDN lag. `release.sh` is fixed (pushes `HEAD:main`; clean clone for the site push) — running it once for v0.12.11 converges source, site and `latest.json`.
-- Pages currently serves from `main:/site` (root `latest.json` is 404 there); after the next release both root and `site/` carry the files.
+- Origin: `https://github.com/amblesoul/BusView.git`. **Local working branch is `unified`**; `release.sh` pushes it to `origin/main` and fast-forwards it back at the end, so the two stay in sync. The local `main` branch is stale (v0.11.8) — never commit on it, never `git push origin main` from `unified` (that pushes the stale branch).
+- **Fixed Dec 6 evening (v0.12.11):** `release.sh` had four bugs that had silently broken the pipeline since v0.11.8 — (1) `push origin main` from `unified` was a no-op, so source never reached GitHub and tags landed on the v0.11.8 commit; (2) the site-push `mv */rmdir` fallback always tripped on dotfiles and a fresh-history push was rejected, aborting before old-release cleanup; (3) the release was created *before* the source push, so the tag pointed at stale main; (4) the site commit lived only in the clone, so the next push would be non-fast-forward. All four fixed and verified live with v0.12.11: source on `main`, tag → built commit, `latest.json` → live APK at root and `site/`, only the newest release public.
+- Pages serves from `main:/site`; root carries the same files too. The site rebuilt within ~30 s of the push.
+- `release.sh` needs `GITHUB_TOKEN` in the env with `repo` (or `public_repo`) scope. Do not put tokens in chat or in the repo.
 
 ## API reference (infobus.kz)
 
