@@ -1,0 +1,8 @@
+{
+  "versionCode": 30,
+  "versionName": "0.11.8",
+  "notes": "Corrects the APK size on the website and README (~700 KB, not ~400 KB). Adds languages to the comparison table and features list. Built with credit for Android Harness and GLM (Z.ai).",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.8/BusView-0.11.8.apk",
+  "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
+  "publishedAt": "2026-12-06"
+}

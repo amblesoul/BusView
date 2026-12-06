@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BusView — Live buses for Kazakhstan, Russia &amp; Ukraine</title>
+<meta name="description" content="The independent, map-first alternative to the Infobus app. See which bus is coming to your stop, how full it is, and when it arrives. Free, ~700 KB, no ads.">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:image" content="social-card.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0D1B2A;--navy2:#1B263B;--slate:#415A77;--cream:#F4F1DE;--sand:#D4C4A8;--sage:#5F7A63;--card:#FBF9F1}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--navy);font-family:Poppins,system-ui,sans-serif;line-height:1.55}
+  .wrap{max-width:960px;margin:0 auto;padding:28px 22px 60px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--sand);padding-bottom:18px}
+  .head{display:flex;align-items:center;gap:14px}
+  .head img{border-radius:18px;box-shadow:0 6px 18px rgba(13,27,42,.18)}
+  h1{font-family:"DM Serif Display",serif;font-weight:400;font-size:44px;margin:0;line-height:1.05}
+  .tag{color:var(--slate);font-size:14px;margin-top:4px}
+  nav{display:flex;gap:18px;flex-wrap:wrap}
+  nav a{color:var(--slate);text-decoration:none;font-size:14px}
+  .hero{text-align:center;padding:40px 0 30px}
+  .hero h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:34px;margin:0 0 8px}
+  .hero p{color:var(--slate);margin:0 0 20px;font-size:17px;max-width:640px;margin-left:auto;margin-right:auto}
+  .btn{display:inline-block;background:var(--navy);color:var(--cream);padding:16px 32px;border-radius:14px;text-decoration:none;font-weight:600;font-size:17px;margin:4px}
+  .btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--sand);font-weight:500;font-size:15px;padding:14px 22px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:20px;padding:20px 0}
+  .card{background:var(--card);border:1px solid var(--sand);border-radius:22px;padding:22px}
+  .card h3{font-family:"DM Serif Display",serif;font-weight:400;font-size:22px;margin:0 0 6px}
+  .card p{color:var(--slate);margin:0 0 10px;font-size:14px}
+  ul{padding-left:18px;color:var(--slate);font-size:15px}
+  ul li{margin:4px 0}
+  section{padding:20px 0}
+  section h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:28px;margin:0 0 12px}
+  footer{color:var(--slate);font-size:13px;border-top:1px solid var(--sand);padding-top:16px;margin-top:20px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--sand)}
+  th{font-weight:600;color:var(--navy)}
+  td{color:var(--slate)}
+  td:first-child{color:var(--navy);font-weight:500}
+  .shot{width:100%;border-radius:16px;border:1px solid var(--sand)}
+  @media(max-width:760px){h1{font-size:36px}.hero h2{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="head">
+      <img src="logo.png" alt="BusView" width="72" height="72">
+      <div>
+        <h1>BusView</h1>
+        <div class="tag">by Azaan · <a href="https://amblesoul.com/" style="color:inherit">amblesoul.com</a> · for friends &amp; fellow students</div>
+      </div>
+    </div>
+    <nav>
+      <a href="#download">Download</a>
+      <a href="#features">Features</a>
+      <a href="#compare">Comparison</a>
+      <a href="https://github.com/amblesoul/BusView/issues">Issues</a>
+      <a href="https://amblesoul.com/">About me</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h2>Live buses for your city,<br>on a minimal, beautiful map.</h2>
+    <p>See every bus near you in real time — which route, where it is right now, whether it's coming to your stop, and how full it is. No ads. No account. ~700 KB.</p>
+    <a class="btn" id="download" href="https://github.com/amblesoul/BusView/releases/latest">⬇ Download BusView — free</a>
+    <p style="margin-top:10px;font-size:13px">Android 5.0+ · any phone · <span id="ver">latest release</span></p>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="shot-box"><img class="shot" src="shot-home.png" alt="Home: live buses on the map with favorites below"></div><h3>Live map</h3><p>Every bus, every route, colour-coded and always facing the direction of travel.</p></div>
+    <div class="card"><img class="shot" src="shot-about.png" alt="About screen with developer info"><h3>About &amp; contact</h3><p>Built by a real person who rides the same buses every day.</p></div>
+  </div>
+
+  <section id="features">
+    <h2>Features</h2>
+    <div class="grid">
+      <div class="card"><h3>🗺 Live map</h3><p>Pick routes from the list and their buses appear instantly — drawn facing their direction of travel, with route numbers.</p></div>
+      <div class="card"><h3>⏱ Honest arrivals</h3><p>Every bus is <b>arriving</b>, <b>passed</b> or <b>looks offline</b> relative to the stop nearest to you — never a misleading guess.</p></div>
+      <div class="card"><h3>⭐ Favourites</h3><p>Star your daily routes, toggle which ones appear on the map, clear everything in one tap.</p></div>
+      <div class="card"><h3>🚏 Stop info</h3><p>Tap any stop to see which routes serve it, the next arrivals, and the buses near it right now.</p></div>
+      <div class="card"><h3>🧭 Trip planner</h3><p>Pick two stops and BusView finds the bus — or suggests nearby alternatives when there's no direct one.</p></div>
+      <div class="card"><h3>👥 Capacity</h3><p>Passenger fill shown as a percentage with a face emoji, so you know before boarding.</p></div>
+      <div class="card"><h3>🌐 English stop names</h3><p>Cyrillic stop names transliterated in English mode. Русский and Қазақша keep the originals.</p></div>
+      <div class="card"><h3>🌐 Three languages</h3><p>English (transliterated stop names), Русский and Қазақша — the whole interface follows.</p></div>
+      <div class="card"><h3>🎨 Light · dark · system</h3><p>A minimal, beautiful map and interface in three theme modes with Material You colours on Android 12+.</p></div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2>BusView vs the official app</h2>
+    <div class="card">
+      <table>
+        <tr><th></th><th>BusView</th><th>Infobus app</th><th>infobus.kz website</th></tr>
+        <tr><td>Download size</td><td><b>~700 KB</b></td><td>~16 MB</td><td>loads in browser</td></tr>
+        <tr><td>Languages</td><td><b>English · Русский · Қазақша</b></td><td>Russian</td><td>Russian · Kazakh</td></tr>
+        <tr><td>Map-first UI</td><td><b>Yes</b></td><td>List-first</td><td>Desktop-oriented</td></tr>
+        <tr><td>Arrivals at your stop</td><td><b>Per bus, with direction</b></td><td>Basic list</td><td>Basic list</td></tr>
+        <tr><td>Bus fill %</td><td><b>Yes</b></td><td>No</td><td>No</td></tr>
+        <tr><td>Offline games</td><td><b>10 mini games</b></td><td>No</td><td>—</td></tr>
+        <tr><td>Crash reports</td><td><b>Automatic</b></td><td>—</td><td>—</td></tr>
+        <tr><td>Updates</td><td><b>One tap in-app</b></td><td>Play Store</td><td>—</td></tr>
+        <tr><td>Source code</td><td><b>Viewable &amp; auditable</b></td><td>Closed source</td><td>Closed source</td></tr>
+        <tr><td>Play Store rating</td><td>New</td><td>3.2★ (413 reviews)</td><td>—</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="card">
+      <h3>Install</h3>
+      <p>Tap the button below to download the APK directly. Open it and allow "install from this source" when Android asks once. The app checks for updates automatically from then on.</p>
+      <a class="btn" href="https://github.com/amblesoul/BusView/releases/latest">⬇ Download BusView — free</a>
+      <p style="margin-top:12px;font-size:13px">Live data needs the internet · the arcade games work offline · map tiles you've visited stay cached.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h3>Coverage</h3>
+      <p>BusView works in every city the Infobus feed covers:</p>
+      <ul>
+        <li>🇰🇿 <b>Kazakhstan</b> — Astana, Kokshetau, Aktobe, Kostanay, Semey, Taldykorgan, Petropavl, Ridder, Shchuchinsk, Kulsary, Ayagoz, Abay region, Yeskeldy district</li>
+        <li>🇷🇺 <b>Russia</b> — Apatity-Kirovsk</li>
+        <li>🇺🇦 <b>Ukraine</b> — Kremenchuk</li>
+      </ul>
+      <p style="font-size:13px">More cities appear automatically as the feed adds them.</p>
+    </div>
+  </section>
+
+  <footer>
+    BusView is an independent alternative to the official Infobus app and is not affiliated with KazInterSoft.<br>
+    Live data © Infobus / KazInterSoft · Map © Esri · OpenStreetMap contributors · Built on a phone with Android Harness + GLM (Z.ai).<br>
+    © 2026 <a href="https://amblesoul.com/">Azaan</a> — <a href="https://youtube.com/@amblesoul">YouTube</a> · <a href="https://www.instagram.com/amble.soul">Instagram</a> · <a href="https://www.linkedin.com/in/dr-azaan/">LinkedIn</a>
+  </footer>
+</div>
+<script>
+fetch('latest.json').then(function(r){return r.json()}).then(function(j){
+  var v = document.getElementById('ver');
+  if (v) v.textContent = j.versionName;
+}).catch(function(){});
+</script>
+</body>
+</html>
