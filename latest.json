@@ -1,8 +1,8 @@
 {
-  "versionCode": 30,
-  "versionName": "0.11.8",
-  "notes": "Corrects the APK size on the website and README (~700 KB, not ~400 KB). Adds languages to the comparison table and features list. Built with credit for Android Harness and GLM (Z.ai).",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.8/BusView-0.11.8.apk",
+  "versionCode": 32,
+  "versionName": "0.12.1",
+  "notes": "Bus stops are now always tappable on the map even when no routes are selected — plan a trip from any stop. Double tap zooms in, triple tap zooms out.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.12.1/BusView-0.12.1.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-06"
 }
