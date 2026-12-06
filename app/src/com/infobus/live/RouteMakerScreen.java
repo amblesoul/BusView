@@ -18,6 +18,7 @@ public final class RouteMakerScreen extends Screen {
     private final LinearLayout results;
     private final TextView findBtn;
     private TextView fromRoutes, toRoutes;
+    private static RouteMakerScreen me;
     private final ProgressBar progress;
     private Model.Station from, to;
     private boolean stationsLoading;
@@ -123,6 +124,9 @@ public final class RouteMakerScreen extends Screen {
 
     /** Called from the map: sets To and runs the search. */
     /** Sets the destination and immediately runs the search. */
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); me = this; }
+    @Override protected void onDetachedFromWindow() { me = null; super.onDetachedFromWindow(); }
+
     public void startFromStop(Model.Station s) {
         from = s; updateStops();
         if (host != null) host.toast("Now tap your destination on the map");
@@ -137,7 +141,39 @@ public final class RouteMakerScreen extends Screen {
         from = s; updateStops();
     }
 
-    @Override public void onShow() {
+    /** Called from the map: fill the next empty From/To slot. */
+    public static void onMapStopTap(Model.Station s) {
+        if (me != null) me.onMapStopPicked(s);
+    }
+
+    /** True if Trip tab is open and waiting for map input. */
+    public static boolean isPlanningFromMap() {
+        return me != null && me.isOnTripTab && (me.from == null || me.to == null);
+    }
+
+    boolean isOnTripTab;
+
+    void setOnTripTab(boolean on) { isOnTripTab = on; }
+
+    void onMapStopPicked(Model.Station s) {
+        if (from == null) {
+            from = s;
+            updateStops();
+            if (host != null) host.toast("From: " + s.displayName() + " — now tap another stop");
+        } else if (to == null) {
+            to = s;
+            updateStops();
+            if (host != null) host.toast("To: " + s.displayName() + " — searching routes…");
+            find();
+        } else {
+            from = s;
+            to = null;
+            updateStops();
+            if (host != null) host.toast("From: " + s.displayName() + " — now tap another stop");
+        }
+    }
+
+    @Override public void onShow() { isOnTripTab = true;
         loadStations();
         if (TripPlan.pendingFromFill && TripPlan.from != null) {
             TripPlan.pendingFromFill = false;

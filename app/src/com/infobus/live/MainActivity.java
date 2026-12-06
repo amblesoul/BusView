@@ -618,6 +618,10 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     @Override public void onPage(int i) {
         for (int c = 0; c < chips.length; c++) Ui.selectChip(chips[c], c == i);
         screens[i].onShow();
+        if (i == 3 && tripScreen != null) {   // Trip tab: minimise sheet so map is visible for stop taps
+            tripScreen.setOnTripTab(true);
+            root.setExpanded(false, true);
+        }
     }
 
     @Override public void showPage(int index) { pager.setPage(index, true); }
