@@ -121,6 +121,33 @@ public final class RouteMakerScreen extends Screen {
         return b;
     }
 
+    /** Called from the map: sets To and runs the search. */
+    public static void setDestination(Model.Station s) {
+        TripPlan.waitingForDestination = false;
+        TripPlan.from = null;
+        if (me != null) me.setDestination(s);
+    }
+
+    public static void startFrom(Model.Station s) {
+        TripPlan.start(s);
+        if (me != null) me.startFromStop(s);
+    }
+
+    private static RouteMakerScreen me;
+
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); me = this; }
+    @Override protected void onDetachedFromWindow() { me = null; super.onDetachedFromWindow(); }
+
+    /** Sets the destination and immediately runs the search. */
+    void startFromStop(Model.Station s) {
+        from = s; updateStops();
+        if (host != null) host.toast("Now tap your destination on the map");
+    }
+
+    void setFromStop(Model.Station s) {
+        from = s; updateStops();
+    }
+
     @Override public void onShow() { loadStations(); }
 
     private void loadStations() {

@@ -53,7 +53,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
     private FrameLayout busCard;
     private TextView bcTitle, bcAt, bcFill, bcEta, bcStatus, bcWarn, bcStops, bcHide;
     private FrameLayout stopCard;
-    private TextView scTitle, scRoutes, scArrivals, scNear;
+    private TextView scTitle, scRoutes, scArrivals, scNear, scPlan;
     private int scToken;
     private Model.Bus selectedBus;
     private int bcToken;
@@ -150,7 +150,11 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         map.listener = new MapView.Listener() {
             @Override public void onTap(double lat, double lon) { hideBusCard(); hideStopCard(); }
             @Override public void onBusTap(Model.Bus bus) { hideStopCard(); showBus(bus); }
-            @Override public void onStopTap(Model.Station stop) { hideBusCard(); showStop(stop); }
+            @Override public void onStopTap(Model.Station stop) {
+                hideBusCard();
+                if (TripPlan.active()) { RouteMakerScreen.setDestination(stop); pager.setPage(3, true); return; }
+                showStop(stop);
+            }
         };
 
         // ---------- pinned bar: title + city + info, then the tab buttons ----------
@@ -397,12 +401,18 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
         scRoutes = Ui.text(this, "", 12, Ui.MEDIUM, t.primary);
         scArrivals = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
         scNear = Ui.text(this, "", 12, Ui.REGULAR, t.onSurfaceVariant);
+        scPlan = Ui.chip(this, "Plan trip from here", R.drawable.ic_route);
+        scPlan.setTextColor(t.primary);
+        scPlan.setBackground(Ui.rippleOver(Ui.outlined(t.surface, 15, t.primary, 1f), 15));
+        scPlan.setCompoundDrawablesRelative(Ui.scaledIcon(R.drawable.ic_route, t.primary, 14), null, null, null);
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-2, -2);
         p1.topMargin = Ui.dp(3);
         card.addView(scTitle);
         card.addView(scRoutes, p1);
         card.addView(scArrivals, p1);
         card.addView(scNear, p1);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2); plp.topMargin = Ui.dp(6);
+        card.addView(scPlan, plp);
         wrap.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View close = Ui.icon(this, R.drawable.ic_close, t.onSurfaceVariant, 16);
         close.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
@@ -420,6 +430,7 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
 
     private void showStop(final Model.Station stop) {
         hideBusCard();
+        showingStop = stop;
         scTitle.setText(stop.displayName());
         scRoutes.setText("Routes: …");
         scArrivals.setText("Loading arrivals…");
@@ -446,6 +457,15 @@ public final class MainActivity extends Activity implements Screen.Host, SwipePa
             }
         });
     }
+
+    private void startTripFromTap() {
+        if (showingStop == null) return;
+        RouteMakerScreen.startFrom(showingStop);
+        pager.setPage(3, true);
+        hideStopCard();
+    }
+
+    private Model.Station showingStop;
 
     private void hideStopCard() {
         scToken++;
