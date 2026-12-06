@@ -48,4 +48,7 @@ done
 for REF in $(curl -s -H "Authorization: token $GITHUB_TOKEN" "$API/tags" | python3 -c "import json,sys; print(' '.join(t['name'] for t in json.load(sys.stdin) if t['name'] != 'v$NAME'))"); do
   curl -s -X DELETE -H "Authorization: token $GITHUB_TOKEN" "$API/git/refs/tags/$REF" -o /dev/null
 done
+# The site commit above was made inside dist/public, so origin/main is one commit ahead of the working
+# branch. Fast-forward it here, otherwise the next release's push is rejected as non-fast-forward.
+git -c http.extraHeader="Authorization: Basic $B64" pull -q --ff-only origin main
 echo "Released v$NAME → https://github.com/$OWNER/$PUBLIC/releases/tag/v$NAME"
