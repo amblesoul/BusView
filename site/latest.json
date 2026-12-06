@@ -1,8 +1,8 @@
 {
-  "versionCode": 28,
-  "versionName": "0.11.6",
-  "notes": "Fixes a crash when opening About. Adds the developer's website, social links with descriptions, and shows the countries covered.",
-  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.6/BusView-0.11.6.apk",
+  "versionCode": 29,
+  "versionName": "0.11.7",
+  "notes": "Location shows all three countries; coverage cities listed; site redesigned with a single direct download button, app screenshots, features grid, and a comparison with the official app.",
+  "apkUrl": "https://github.com/amblesoul/BusView/releases/download/v0.11.7/BusView-0.11.7.apk",
   "reportUrl": "https://busview-report.amble-soul-1.workers.dev/report",
   "publishedAt": "2026-12-06"
 }
