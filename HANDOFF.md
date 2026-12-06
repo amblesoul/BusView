@@ -13,6 +13,7 @@ BusView is an independent, map-first Android alternative to the official Infobus
 - **Latest published release:** v0.12.9 (code 39)
 - **Phone installed:** build 41 (v0.12.11-dev) — map-tap trip planning complete and verified on device; **not yet released** (run `release.sh 41 0.12.11 "…"` when ready)
 - **All known bugs fixed** except: Pages CDN sometimes lags behind releases (self-resolves)
+- 🚨 **Live site / updater broken until the next release** — see *Git repos* below. Release v0.12.11 ASAP.
 
 ## How to build
 
@@ -68,9 +69,10 @@ This: builds → publishes GitHub release with APK → updates site/latest.json 
 
 ## Git repos
 
-- **Public** (`amblesoul/BusView`): README with screenshots, releases, issues, site. GitHub Pages serves from main branch root.
-- **Source** (`amblesoul/BusView-src`): deleted. Source lives in the public repo under `app/`.
-- Origin: `https://github.com/amblesoul/BusView.git` (branch: main)
+- **Public** (`amblesoul/BusView`): README with screenshots, releases, issues, site. Source lives here under `app/`.
+- Origin: `https://github.com/amblesoul/BusView.git`. **Local working branch is `unified`** (no upstream); it is pushed to `origin/main` by `release.sh`. The local `main` branch is stale (v0.11.8) — never commit on it, never `git push origin main` from `unified` (that pushes the stale branch).
+- ⚠️ **Found Dec 6 evening (not yet fixed — needs GITHUB_TOKEN):** `release.sh` used to run `git push origin main`, a no-op from `unified`. So **v0.11.9 → v0.12.9 source never reached GitHub** (`origin/main` = v0.11.8, 27 commits behind), release tags v0.12.7–9 point at the v0.11.8 commit, and the live `latest.json` on amblesoul.github.io still says **v0.11.8 → whose APK was deleted (404)**. That means the website download button and the in-app updater are currently broken. This is **not** a Pages CDN lag. `release.sh` is fixed (pushes `HEAD:main`; clean clone for the site push) — running it once for v0.12.11 converges source, site and `latest.json`.
+- Pages currently serves from `main:/site` (root `latest.json` is 404 there); after the next release both root and `site/` carry the files.
 
 ## API reference (infobus.kz)
 

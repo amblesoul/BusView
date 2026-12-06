@@ -27,14 +27,17 @@ site.update({"versionCode": int(code), "versionName": name, "notes": notes,
 json.dump(site, open(p, 'w'), indent=2, ensure_ascii=False)
 PY
 B64=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
-git add site/latest.json && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push -q origin main
-# public page repo (README + site + manifest)
-rm -rf dist/public && mkdir -p dist/public && git clone -q "https://github.com/$OWNER/$PUBLIC.git" dist/public/public 2>/dev/null || true
-[ -d dist/public/public/.git ] && mv dist/public/public/* dist/public/public/.git dist/public/ 2>/dev/null && rmdir dist/public/public || (cd dist/public && git init -q -b main)
+# Push the CURRENT branch to origin/main. The work lives on `unified`; the local `main` is stale (v0.11.8),
+# so the old `push origin main` was a silent no-op and v0.11.9–v0.12.9 source never reached GitHub.
+git add site/latest.json && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push origin HEAD:refs/heads/main
+# public page repo (README + site + manifest): clone straight into dist/public. A failed clone aborts loudly —
+# the old `mv */rmdir || git init` fallback always tripped on dotfiles (.gitignore, .nojekyll) and a fresh
+# history can never fast-forward the remote, so the site push was rejected and set -e skipped the cleanup below.
+rm -rf dist/public && git clone -q "https://github.com/$OWNER/$PUBLIC.git" dist/public
 cp site/index.html site/latest.json dist/public/ 2>/dev/null; cp site/*.png dist/public/ 2>/dev/null
 # the public README + screenshots live in public/ (README.md, docs/*.png) — copied over the generated page README
 if [ -d public ]; then rm -rf dist/public/docs; cp -r public/. dist/public/; fi
-(cd dist/public && git add -A && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push -q "https://github.com/$OWNER/$PUBLIC.git" main)
+(cd dist/public && git add -A && git commit -q -m "Release v$NAME" && git -c http.extraHeader="Authorization: Basic $B64" push "https://github.com/$OWNER/$PUBLIC.git" main)
 # policy: only the newest release stays public (old APKs must not be downloadable)
 for RID in $(curl -s -H "Authorization: token $GITHUB_TOKEN" "$API/releases" | python3 -c "import json,sys; print(' '.join(str(r['id']) for r in json.load(sys.stdin) if r['tag_name'] != 'v$NAME'))"); do
   curl -s -X DELETE -H "Authorization: token $GITHUB_TOKEN" "$API/releases/$RID" -o /dev/null
