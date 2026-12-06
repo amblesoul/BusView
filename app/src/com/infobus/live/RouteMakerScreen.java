@@ -148,7 +148,15 @@ public final class RouteMakerScreen extends Screen {
         from = s; updateStops();
     }
 
-    @Override public void onShow() { loadStations(); }
+    @Override public void onShow() {
+        loadStations();
+        if (TripPlan.pendingFromFill && TripPlan.from != null) {
+            TripPlan.pendingFromFill = false;
+            from = TripPlan.from;
+            updateStops();
+            if (host != null) host.toast("From: " + from.displayName() + " — now tap your destination on the map");
+        }
+    }
 
     private void loadStations() {
         if (App.state.allStations != null || App.state.city == null || stationsLoading) return;
